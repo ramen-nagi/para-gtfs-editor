@@ -1,0 +1,9 @@
+body {
+    padding: 100px;
+}
+
+#map {
+    padding: 0px;
+    height: 100vh;
+    width: 100vw;
+}
