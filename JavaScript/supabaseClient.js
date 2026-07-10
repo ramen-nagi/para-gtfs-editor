@@ -8,7 +8,8 @@ export const _supabase = createClient(supabaseUrl, supabaseAnonKey);
 async function fetchStops() {
     const {data, error} = await _supabase
         .from('stops')
-        .select('*');
+        .select('*')
+        .limit(30);
     
     if (error) {
         console.error('Error fetching data:', error.message)
