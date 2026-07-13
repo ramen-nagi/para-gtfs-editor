@@ -1,3 +1,5 @@
+import { getValidStops } from './supabaseClient.js';
+
 let map = L.map('map', {minZoom : 14});
 map.setView([14.588174988912147, 121.04466079942593], 14);
 
@@ -6,11 +8,27 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
 
-// listen for map state changes to get latlng bounds
-function getMapBounds() {
+let minLatLng = {};
+let maxLatLng = {};
+
+function getCornerCoordinates() {
     const bounds = map.getBounds();
-    console.log(bounds);
+
+    const southWest = bounds.getSouthWest();
+    const northEast = bounds.getNorthEast();
+
+    minLatLng.lat = southWest.lat;
+    minLatLng.lng = southWest.lng;
+
+    maxLatLng.lat = northEast.lat;
+    maxLatLng.lng = northEast.lng;
+
+    console.log("Min coordinates:", minLatLng);
+    console.log("Max coordinates:", maxLatLng);
+
+    getValidStops(minLatLng, maxLatLng);
 }
 
-map.on('zoomend', getMapBounds);
-map.on('moveend', getMapBounds);
+map.on('zoomend moveend', getCornerCoordinates);
+
+getCornerCoordinates();
