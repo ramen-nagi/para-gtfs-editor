@@ -1,4 +1,4 @@
-import { getValidStops } from './supabaseClient.js';
+import { getValidStops, searchRoutes } from './supabaseClient.js';
 
 let map = L.map('map', {minZoom : 14});
 map.setView([14.588174988912147, 121.04466079942593], 14);
@@ -45,3 +45,18 @@ async function getCornerCoordinates() {
 map.on('zoomend moveend', getCornerCoordinates);
 
 getCornerCoordinates();
+
+const searchForm = document.getElementById('route-search-form');
+const searchInput = document.getElementById('route-input');
+
+searchForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const searchTerm = searchInput.value;
+    console.log(`Searching database for: "${searchTerm}"`);
+
+    const matchingRoutes = await searchRoutes(searchTerm);
+
+    console.log('--- Search Results (Max 5) ---');
+    console.log(matchingRoutes);
+});

@@ -24,3 +24,25 @@ export async function getValidStops(minLatLng, maxLatLng) {
 
     return data;
 }
+
+export async function searchRoutes(userInput) {
+    if (!userInput.trim()) return [];
+    const words = userInput.trim().split(/\s+/);
+
+    let query = _supabase
+        .from('routes')
+        .select('*');
+
+    words.forEach(word => {
+        query = query.ilike('route_long_name', `%${word}%`);
+    });
+
+    const { data, error } = await query.limit(5);
+
+    if (error) {
+        console.error('Error querying routes:', error.message);
+        return [];
+    }
+
+    return data;
+}
