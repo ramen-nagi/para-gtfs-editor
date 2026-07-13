@@ -22,5 +22,5 @@ export async function getValidStops(minLatLng, maxLatLng) {
         return
     }
 
-    console.log('Your data:', data)
+    return data;
 }

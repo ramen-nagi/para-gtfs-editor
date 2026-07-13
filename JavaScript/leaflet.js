@@ -8,10 +8,12 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
 
+const stopsLayer = L.layerGroup().addTo(map);
+
 let minLatLng = {};
 let maxLatLng = {};
 
-function getCornerCoordinates() {
+async function getCornerCoordinates() {
     const bounds = map.getBounds();
 
     const southWest = bounds.getSouthWest();
@@ -23,10 +25,21 @@ function getCornerCoordinates() {
     maxLatLng.lat = northEast.lat;
     maxLatLng.lng = northEast.lng;
 
-    console.log("Min coordinates:", minLatLng);
-    console.log("Max coordinates:", maxLatLng);
+    const stopsData = await getValidStops(minLatLng, maxLatLng);
+    stopsLayer.clearLayers();
 
-    getValidStops(minLatLng, maxLatLng);
+    if (!stopsData) return;
+
+    stopsData.forEach(stop => {
+        const marker = L.marker([stop.stop_lat, stop.stop_lon]);
+
+        marker.bindPopup(`
+            <strong>${stop.stop_name}</strong><br>
+            ID: <code>${stop.stop_id}</code>
+        `);
+
+        stopsLayer.addLayer(marker);
+    });
 }
 
 map.on('zoomend moveend', getCornerCoordinates);
