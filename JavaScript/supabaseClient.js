@@ -46,3 +46,19 @@ export async function searchRoutes(userInput) {
 
     return data;
 }
+
+export async function getTripsByRoute(routeId) {
+    if (!routeId) return [];
+
+    const { data, error } = await _supabase
+        .from('trips')
+        .select('*')
+        .eq('route_id', routeId);
+
+    if (error) {
+        console.error('Error fetching trips:', error.message);
+        return [];
+    }
+
+    return data;
+}

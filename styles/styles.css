@@ -18,3 +18,8 @@ body {
     height: 100vh;
     width: 70vw;
 }
+
+#route-dropdown {
+    position: absolute;
+    background: white;
+}

@@ -1,4 +1,4 @@
-import { getValidStops, searchRoutes } from './supabaseClient.js';
+import { getValidStops, searchRoutes, getTripsByRoute } from './supabaseClient.js';
 
 let map = L.map('map', {minZoom : 14});
 map.setView([14.588174988912147, 121.04466079942593], 14);
@@ -44,19 +44,63 @@ async function getCornerCoordinates() {
 
 map.on('zoomend moveend', getCornerCoordinates);
 
-getCornerCoordinates();
-
 const searchForm = document.getElementById('route-search-form');
 const searchInput = document.getElementById('route-input');
+const dropdownContainer = document.getElementById('route-dropdown');
+const displayRouteName = document.getElementById('display-route-name');
+const displayRouteId = document.getElementById('display-route-id');
 
 searchForm.addEventListener('submit', async (e) => {
     e.preventDefault();
 
     const searchTerm = searchInput.value;
-    console.log(`Searching database for: "${searchTerm}"`);
-
     const matchingRoutes = await searchRoutes(searchTerm);
 
-    console.log('--- Search Results (Max 5) ---');
-    console.log(matchingRoutes);
+    dropdownContainer.innerHTML = '';
+
+    if (matchingRoutes.length === 0) {
+        dropdownContainer.style.display = 'none';
+        return;
+    }
+
+    matchingRoutes.forEach(route => {
+        const item = document.createElement('div');
+        item.className = 'dropdown-item';
+        item.textContent = route.route_long_name;
+        
+        item.style.padding = '8px';
+        item.style.cursor = 'pointer';
+        item.style.borderBottom = '1px solid #eee';
+
+        item.addEventListener('mouseenter', () => item.style.background = '#f3f4f6');
+        item.addEventListener('mouseleave', () => item.style.background = 'white');
+
+        item.addEventListener('click', async () => {
+            searchInput.value = route.route_long_name;
+            
+            displayRouteName.textContent = route.route_long_name;
+            displayRouteId.textContent = route.route_id;
+
+            dropdownContainer.style.display = 'none';
+
+            // 3. Fetch the trips using the clicked route's ID
+            console.log(`Fetching trips for Route ID: ${route.route_id}...`);
+            const connectedTrips = await getTripsByRoute(route.route_id);
+
+            // 4. Log the results to check if it's working
+            console.log('--- Connected Trips Found ---');
+            console.log(connectedTrips);
+        });
+
+        dropdownContainer.appendChild(item);
+    });
+
+    dropdownContainer.style.display = 'block';
 });
+
+document.addEventListener('click', (e) => {
+    if (!searchForm.contains(e.target)) {
+        dropdownContainer.style.display = 'none';
+    }
+});
+

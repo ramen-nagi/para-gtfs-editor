@@ -13,11 +13,21 @@
 <body>
     <div class="workstation">
         <div class="left-column">
-        <form id="route-search-form">
-            <label for="route">Route:</label>
-            <input type="text" id="route-input">
-            <button type="submit">Search</button>
-        </form>
+            <h3>ROUTES</h3>
+            <form id="route-search-form" style="position: relative;">
+                <label for="route">Route:</label>
+                <input type="text" id="route-input" autocomplete="off">
+                <button type="submit">Search</button>
+                <div id="route-dropdown" class="search-dropdown">
+                </div>
+            </form>
+            <div>
+                <p>Route Name: <span id="display-route-name">None</span></p>
+                <p>Route ID: <span id="display-route-id">None</span></p>
+            </div>
+            <div>
+                <h3>TRIPS</h3>
+            </div>
         </div>
         <div id="map">
         </div>
