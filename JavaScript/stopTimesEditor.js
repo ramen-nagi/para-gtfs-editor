@@ -93,7 +93,6 @@ window.GTFSEditor = {
             }
         }
 
-        // Run Initial Setup Configuration
         appendNewTrailingRow();
 
         btnSubmitGtfs.addEventListener('click', async () => {
@@ -113,7 +112,7 @@ window.GTFSEditor = {
                 const stopId = row.querySelector('.input-stop-id').value.trim();
 
                 if (i === rows.length - 1 && !stopId) {
-                    continue; // Skip the trailing row safely
+                    continue;
                 }
 
                 if (!stopId) {

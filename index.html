@@ -9,7 +9,6 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="./JavaScript/stopTimesEditor.js" defer></script>
     <title>GTFS Editor for Para</title>
 </head>
 
@@ -17,7 +16,6 @@
     <div class="workstation">
 
         <div class="left-column">
-            <!-- Route Finder Search Component -->
             <div class="route-search-container">
                 <form id="route-search-form">
                     <label for="route-input">Route:</label>
@@ -32,16 +30,18 @@
                 </div>
             </div>
 
-            <!-- GTFS Sequence Editor Container -->
             <div id="gtfs-editor-container" class="gtfs-editor">
                 <h3>GTFS Stop Times Editor</h3>
 
                 <div class="editor-header">
-                    <div>
+                    <div class="trip-id-input-group">
                         <label for="editor-trip-id">Global Trip ID:</label>
                         <input type="text" id="editor-trip-id" placeholder="e.g. TRIP_101">
                     </div>
-                    <button id="btn-submit-gtfs" class="btn-save-sequence">Save Stop Sequence</button>
+                    <div class="editor-actions-group">
+                        <button id="btn-load-gtfs" class="btn-load-sequence">Load Stop Times</button>
+                        <button id="btn-submit-gtfs" class="btn-save-sequence">Save Stop Sequence</button>
+                    </div>
                 </div>
 
                 <table id="stop-sequence-table" class="editor-table">
@@ -53,7 +53,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <!-- Elements will be systematically built and attached here -->
+
                     </tbody>
                 </table>
             </div>
@@ -69,4 +69,5 @@
     <script type="module" src="./JavaScript/supabaseClient.js"></script>
     <script type="module" src="./JavaScript/leaflet.js"></script>
 </body>
+
 </html>

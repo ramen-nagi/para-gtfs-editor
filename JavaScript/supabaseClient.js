@@ -44,32 +44,6 @@ export async function searchRoutes(userInput) {
     return data;
 }
 
-export async function createTripWithStopTimes(routeId, tripId, stopTimes) {
-    // 1. Insert the parent trip reference row first to satisfy foreign key structures
-    const { error: tripError } = await _supabase
-        .from('trips')
-        .insert([{ trip_id: tripId, route_id: routeId }]);
-
-    if (tripError) {
-        console.error('Error inserting new trip reference:', tripError.message);
-        alert(`Database error: ${tripError.message}`);
-        return false;
-    }
-
-    // 2. Insert batch array payload into stop_times
-    const { error: stopsError } = await _supabase
-        .from('stop_times')
-        .insert(stopTimes);
-
-    if (stopsError) {
-        console.error('Error saving stop times rows:', stopsError.message);
-        alert(`Database error: ${stopsError.message}`);
-        return false;
-    }
-
-    return true;
-}
-
 export async function getTripsByRoute(routeId) {
     if (!routeId) return [];
 
@@ -83,4 +57,54 @@ export async function getTripsByRoute(routeId) {
         return [];
     }
     return data;
+}
+
+export async function getStopTimesForTrip(tripId) {
+    if (!tripId) return [];
+
+    const { data, error } = await _supabase
+        .from('stop_times')
+        .select('trip_id, stop_sequence, stop_id, stops(stop_lat, stop_lon)')
+        .eq('trip_id', tripId)
+        .order('stop_sequence', { ascending: true });
+
+    if (error) {
+        console.error('Error fetching stop times:', error.message);
+        return [];
+    }
+    return data;
+}
+
+export async function createTripWithStopTimes(routeId, tripId, stopTimes) {
+    const { error: tripError } = await _supabase
+        .from('trips')
+        .insert([{ trip_id: tripId, route_id: routeId }]);
+
+    if (tripError && !tripError.message.includes('duplicate key')) {
+        console.error('Error inserting new trip reference:', tripError.message);
+        alert(`Database error: ${tripError.message}`);
+        return false;
+    }
+
+    const { error: deleteError } = await _supabase
+        .from('stop_times')
+        .delete()
+        .eq('trip_id', tripId);
+
+    if (deleteError) {
+        console.error('Error clearing old sequence:', deleteError.message);
+        return false;
+    }
+
+    const { error: stopsError } = await _supabase
+        .from('stop_times')
+        .insert(stopTimes);
+
+    if (stopsError) {
+        console.error('Error saving stop times rows:', stopsError.message);
+        alert(`Database error: ${stopsError.message}`);
+        return false;
+    }
+
+    return true;
 }
