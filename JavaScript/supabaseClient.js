@@ -15,11 +15,11 @@ export async function getValidStops(minLatLng, maxLatLng) {
         .lte('stop_lat', maxLatLng.lat)
         .gte('stop_lon', minLatLng.lng)
         .lte('stop_lon', maxLatLng.lng)
-        .limit(5);
+        .limit(30);
     
     if (error) {
-        console.error('Error fetching data:', error.message)
-        return
+        console.error('Error fetching data:', error.message);
+        return;
     }
 
     return data;
@@ -27,11 +27,9 @@ export async function getValidStops(minLatLng, maxLatLng) {
 
 export async function searchRoutes(userInput) {
     if (!userInput.trim()) return [];
-    const words = userInput.trim().split(/\s+/);
 
-    let query = _supabase
-        .from('routes')
-        .select('*');
+    const words = userInput.trim().split(/\s+/);
+    let query = _supabase.from('routes').select('route_id, route_long_name');
 
     words.forEach(word => {
         query = query.ilike('route_long_name', `%${word}%`);
@@ -43,8 +41,33 @@ export async function searchRoutes(userInput) {
         console.error('Error querying routes:', error.message);
         return [];
     }
-
     return data;
+}
+
+export async function createTripWithStopTimes(routeId, tripId, stopTimes) {
+    // 1. Insert the parent trip reference row first to satisfy foreign key structures
+    const { error: tripError } = await _supabase
+        .from('trips')
+        .insert([{ trip_id: tripId, route_id: routeId }]);
+
+    if (tripError) {
+        console.error('Error inserting new trip reference:', tripError.message);
+        alert(`Database error: ${tripError.message}`);
+        return false;
+    }
+
+    // 2. Insert batch array payload into stop_times
+    const { error: stopsError } = await _supabase
+        .from('stop_times')
+        .insert(stopTimes);
+
+    if (stopsError) {
+        console.error('Error saving stop times rows:', stopsError.message);
+        alert(`Database error: ${stopsError.message}`);
+        return false;
+    }
+
+    return true;
 }
 
 export async function getTripsByRoute(routeId) {
@@ -52,13 +75,12 @@ export async function getTripsByRoute(routeId) {
 
     const { data, error } = await _supabase
         .from('trips')
-        .select('*')
+        .select('trip_id')
         .eq('route_id', routeId);
 
     if (error) {
-        console.error('Error fetching trips:', error.message);
+        console.error('Error fetching associated trips:', error.message);
         return [];
     }
-
     return data;
 }

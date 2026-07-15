@@ -1,39 +1,72 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="./styles/styles.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="./JavaScript/stopTimesEditor.js" defer></script>
     <title>GTFS Editor for Para</title>
 </head>
+
 <body>
     <div class="workstation">
+
         <div class="left-column">
-            <h3>ROUTES</h3>
-            <form id="route-search-form" style="position: relative;">
-                <label for="route">Route:</label>
-                <input type="text" id="route-input" autocomplete="off">
-                <button type="submit">Search</button>
-                <div id="route-dropdown" class="search-dropdown">
+            <!-- Route Finder Search Component -->
+            <div class="route-search-container">
+                <form id="route-search-form">
+                    <label for="route-input">Route:</label>
+                    <input type="text" id="route-input" autocomplete="off" placeholder="Search routes...">
+                    <button type="submit">Search</button>
+                    <div id="route-dropdown" class="search-dropdown"></div>
+                </form>
+                <div class="route-display-meta">
+                    <p>Route Name: <span id="display-route-name">None selected</span></p>
+                    <p>Route ID: <span id="display-route-id">None selected</span></p>
+                    <p>Trip(s): <span id="display-route-trips" class="trips-list">None found</span></p>
                 </div>
-            </form>
-            <div>
-                <p>Route Name: <span id="display-route-name">None</span></p>
-                <p>Route ID: <span id="display-route-id">None</span></p>
             </div>
-            <div>
-                <h3>TRIPS</h3>
+
+            <!-- GTFS Sequence Editor Container -->
+            <div id="gtfs-editor-container" class="gtfs-editor">
+                <h3>GTFS Stop Times Editor</h3>
+
+                <div class="editor-header">
+                    <div>
+                        <label for="editor-trip-id">Global Trip ID:</label>
+                        <input type="text" id="editor-trip-id" placeholder="e.g. TRIP_101">
+                    </div>
+                    <button id="btn-submit-gtfs" class="btn-save-sequence">Save Stop Sequence</button>
+                </div>
+
+                <table id="stop-sequence-table" class="editor-table">
+                    <thead>
+                        <tr>
+                            <th class="width-seq col-center">Sequence</th>
+                            <th>Stop ID</th>
+                            <th class="width-actions col-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Elements will be systematically built and attached here -->
+                    </tbody>
+                </table>
             </div>
         </div>
-        <div id="map">
+
+        <div class="right-column">
+            <div id="map"></div>
+            <button class="load-stops-btn">Load Stops</button>
         </div>
+
     </div>
-    <script type="module" src="./JavaScript/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="./JavaScript/supabaseClient.js"></script>
+    <script type="module" src="./JavaScript/leaflet.js"></script>
 </body>
 </html>
