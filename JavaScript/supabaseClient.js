@@ -2,7 +2,7 @@ const { createClient } = supabase;
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const editorSecret = import.meta.env.VITE_EDITOR_SECRET
+const editorSecret = import.meta.env.VITE_EDITOR_SECRET;
 
 export const _supabase = createClient(supabaseUrl, supabaseAnonKey, {
   global: {
