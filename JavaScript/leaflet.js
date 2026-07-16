@@ -348,7 +348,7 @@ btnSubmitGtfs.addEventListener('click', () => {
 
     const sqlOutput = formattedRows.join(',\n') + ';';
 
-    console.log(sqlOutput);
+    console.log(`insert into stop_times\nvalues ${sqlOutput}`);
     alert('SQL Insert rows printed to the console!');
 });
 
