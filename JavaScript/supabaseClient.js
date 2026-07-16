@@ -2,8 +2,15 @@ const { createClient } = supabase;
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const editorSecret = import.meta.env.VITE_EDITOR_SECRET
 
-export const _supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const _supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: {
+    headers: {
+      'x-gtfs-editor-secret': editorSecret,
+    },
+  },
+});
 
 export async function getValidStops(minLatLng, maxLatLng) {
     if (!minLatLng.lat || !maxLatLng.lat) return;
@@ -14,8 +21,7 @@ export async function getValidStops(minLatLng, maxLatLng) {
         .gte('stop_lat', minLatLng.lat)
         .lte('stop_lat', maxLatLng.lat)
         .gte('stop_lon', minLatLng.lng)
-        .lte('stop_lon', maxLatLng.lng)
-        .limit(30);
+        .lte('stop_lon', maxLatLng.lng);
     
     if (error) {
         console.error('Error fetching data:', error.message);
@@ -107,4 +113,44 @@ export async function createTripWithStopTimes(routeId, tripId, stopTimes) {
     }
 
     return true;
+}
+
+export async function createNewStop(stopId, stopName, lat, lon) {
+    if (!stopId || !stopName || !lat || !lon) return false;
+
+    const { error } = await _supabase
+        .from('stops')
+        .insert([{
+            stop_id: stopId,
+            stop_name: stopName,
+            stop_lat: lat,
+            stop_lon: lon
+        }]);
+
+    if (error) {
+        console.error('Error inserting new stop:', error.message);
+        alert(`Failed to save stop: ${error.message}`);
+        return false;
+    }
+
+    return true;
+}
+
+export async function getNextStopId() {
+    const { data, error } = await _supabase
+        .from('stops')
+        .select('stop_id')
+        .order('stop_id', { ascending: false }) 
+        .limit(1);
+    
+    if (error) {
+        alert("Error", error.message);
+        return;
+    }
+
+    let rawStopId = data[0].stop_id;
+    let stopNumber = rawStopId.split("_")[1];
+    stopNumber++;
+    
+    return `LTFRB_${stopNumber}`;
 }

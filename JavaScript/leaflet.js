@@ -2,7 +2,9 @@ import {
     getValidStops, 
     searchRoutes, 
     getTripsByRoute, 
-    getStopTimesForTrip 
+    getStopTimesForTrip,
+    createNewStop,
+    getNextStopId
 } from './supabaseClient.js';
 
 let map = L.map('map', {minZoom : 14});
@@ -348,4 +350,125 @@ btnSubmitGtfs.addEventListener('click', () => {
 
     console.log(sqlOutput);
     alert('SQL Insert rows printed to the console!');
+});
+
+let tempMarker = null;
+
+map.on('click', async (e) => {
+    const { lat, lng } = e.latlng;
+
+    if (tempMarker) {
+        map.removeLayer(tempMarker);
+    }
+
+    tempMarker = L.marker([lat, lng]).addTo(map);
+
+    const popupDiv = document.createElement('div');
+    popupDiv.style.minWidth = '180px';
+
+    const header = document.createElement('h4');
+    header.textContent = 'Create New Stop';
+    header.style.margin = '0 0 8px 0';
+
+    const labelId = document.createElement('label');
+    labelId.textContent = 'Stop ID:';
+    labelId.style.fontSize = '12px';
+
+    const inputId = document.createElement('input');
+    inputId.type = 'text';
+    inputId.placeholder = 'Generating next ID...'; 
+    inputId.disabled = true;
+    inputId.style.width = '100%';
+    inputId.style.marginBottom = '6px';
+    
+    try {
+        const nextSuggestedId = await getNextStopId();
+        
+        inputId.value = nextSuggestedId;
+        inputId.disabled = false;
+    } catch (err) {
+        console.error("Failed to generate next Stop ID:", err);
+        inputId.placeholder = "Error generating ID";
+    }
+
+    const labelName = document.createElement('label');
+    labelName.textContent = 'Stop Name:';
+    labelName.style.fontSize = '12px';
+    const inputName = document.createElement('input');
+    inputName.type = 'text';
+    inputName.placeholder = 'e.g. Ayala Ave';
+    inputName.style.width = '100%';
+    inputName.style.marginBottom = '10px';
+
+    const btnSave = document.createElement('button');
+    btnSave.textContent = 'Add Stop';
+    btnSave.style.width = '100%';
+    btnSave.style.background = '#10b981';
+    btnSave.style.color = 'white';
+    btnSave.style.border = 'none';
+    btnSave.style.padding = '6px';
+    btnSave.style.borderRadius = '4px';
+    btnSave.style.cursor = 'pointer';
+
+    popupDiv.appendChild(header);
+    popupDiv.appendChild(labelId);
+    popupDiv.appendChild(inputId);
+    popupDiv.appendChild(labelName);
+    popupDiv.appendChild(inputName);
+    popupDiv.appendChild(btnSave);
+
+    tempMarker.bindPopup(popupDiv).openPopup();
+
+    btnSave.addEventListener('click', async () => {
+        const stopId = inputId.value.trim();
+        const stopName = inputName.value.trim();
+
+        if (!stopId || !stopName) {
+            alert('Both Stop ID and Stop Name are required!');
+            return;
+        }
+
+        btnSave.disabled = true;
+        btnSave.textContent = 'Saving...';
+
+        const success = await createNewStop(stopId, stopName, lat, lng);
+
+        if (success) {
+            stopCoordinatesCache[stopId] = { lat: lat, lon: lng };
+
+            const permanentMarker = L.marker([lat, lng]);
+            
+            const content = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = stopName;
+            const code = document.createElement('code');
+            code.textContent = stopId;
+            
+            content.appendChild(title);
+            content.appendChild(document.createElement('br'));
+            content.appendChild(document.createTextNode('ID: '));
+            content.appendChild(code);
+
+            permanentMarker.bindPopup(content);
+            stopsLayer.addLayer(permanentMarker);
+
+            map.closePopup();
+            map.removeLayer(tempMarker);
+            tempMarker = null;
+
+            alert(`Stop "${stopName}" saved successfully! You can now use "${stopId}" in your sequences.`);
+            
+            drawSequenceRoute();
+        } else {
+            btnSave.disabled = false;
+            btnSave.textContent = 'Add Stop';
+        }
+    });
+});
+
+map.on('popupclose', () => {
+    if (tempMarker) {
+        map.removeLayer(tempMarker);
+        tempMarker = null;
+    }
 });
