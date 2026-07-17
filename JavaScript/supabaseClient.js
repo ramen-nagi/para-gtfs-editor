@@ -139,18 +139,34 @@ export async function createNewStop(stopId, stopName, lat, lon) {
 export async function getNextStopId() {
     const { data, error } = await _supabase
         .from('stops')
-        .select('stop_id')
-        .order('stop_id', { ascending: false }) 
-        .limit(1);
+        .select('stop_id');
     
     if (error) {
-        alert("Error", error.message);
-        return;
+        alert("Error: " + error.message);
+        return 'LTFRB_0001'; 
     }
 
-    let rawStopId = data[0].stop_id;
-    let stopNumber = rawStopId.split("_")[1];
-    stopNumber++;
+    if (!data || data.length === 0) {
+        return 'LTFRB_0001'; 
+    }
+
+    let highestNum = 0;
+
+    data.forEach(row => {
+        if (row.stop_id && row.stop_id.includes('_')) {
+            const parts = row.stop_id.split('_');
+            const numPart = parts[parts.length - 1];
+            const parsedNum = parseInt(numPart, 10);
+
+            if (!isNaN(parsedNum) && parsedNum > highestNum) {
+                highestNum = parsedNum;
+            }
+        }
+    });
+
+    const nextNum = highestNum + 1;
+
+    const paddedNumber = String(nextNum).padStart(4, '0');
     
-    return `LTFRB_${stopNumber}`;
+    return `LTFRB_${paddedNumber}`;
 }
