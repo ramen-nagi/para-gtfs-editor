@@ -5,8 +5,9 @@ import {
     getStopTimesForTrip,
     saveStopTimes,
     createNewStop,
-    getNextStopId,
+    updateStop,
     deleteStop,
+    getNextStopId,
     deleteRoute,
     deleteStopsBatch 
 } from './supabaseClient.js';
@@ -46,20 +47,20 @@ async function getCornerCoordinates() {
 
     const stopsData = await getValidStops(minLatLng, maxLatLng);
     stopsLayer.clearLayers();
-    // Clear the marker reference map cache on layer refreshes
     for (let key in markerMapCache) delete markerMapCache[key];
 
     if (!stopsData) return;
 
-    stopsData.forEach(stop => {
+stopsData.forEach(stop => {
         stopCoordinatesCache[stop.stop_id] = { lat: stop.stop_lat, lon: stop.stop_lon };
 
         const marker = L.marker([stop.stop_lat, stop.stop_lon]);
-        markerMapCache[stop.stop_id] = marker; // Store reference for selection actions
+        markerMapCache[stop.stop_id] = marker;
         
         const popupContainer = document.createElement('div');
-        popupContainer.style.minWidth = '160px';
+        popupContainer.style.minWidth = '220px';
 
+        const viewModeDiv = document.createElement('div');
         const titleNode = document.createElement('strong');
         titleNode.textContent = stop.stop_name;
         const lineBreak = document.createElement('br');
@@ -67,33 +68,131 @@ async function getCornerCoordinates() {
         const codeNode = document.createElement('code');
         codeNode.textContent = stop.stop_id;
 
+        viewModeDiv.appendChild(titleNode);
+        viewModeDiv.appendChild(lineBreak);
+        viewModeDiv.appendChild(idLabel);
+        viewModeDiv.appendChild(codeNode);
+
+        const editModeDiv = document.createElement('div');
+        editModeDiv.style.display = 'none';
+        
+        const labelEdit = document.createElement('label');
+        labelEdit.textContent = 'Edit Stop Name:';
+        labelEdit.style.fontSize = '12px';
+        labelEdit.style.fontWeight = 'bold';
+
+        const inputEditName = document.createElement('input');
+        inputEditName.type = 'text';
+        inputEditName.value = stop.stop_name;
+        inputEditName.style.width = '100%';
+        inputEditName.style.marginBottom = '6px';
+        inputEditName.style.padding = '4px';
+
+        const btnSaveUpdate = document.createElement('button');
+        btnSaveUpdate.textContent = 'Save Changes';
+        btnSaveUpdate.style.width = '100%';
+        btnSaveUpdate.style.background = '#10b981';
+        btnSaveUpdate.style.color = 'white';
+        btnSaveUpdate.style.border = 'none';
+        btnSaveUpdate.style.padding = '4px';
+        btnSaveUpdate.style.borderRadius = '4px';
+        btnSaveUpdate.style.cursor = 'pointer';
+        btnSaveUpdate.style.fontWeight = 'bold';
+        btnSaveUpdate.style.marginBottom = '8px';
+
+        editModeDiv.appendChild(labelEdit);
+        editModeDiv.appendChild(inputEditName);
+        editModeDiv.appendChild(btnSaveUpdate);
+
+        const buttonGroup = document.createElement('div');
+        buttonGroup.style.display = 'flex';
+        buttonGroup.style.gap = '6px';
+        buttonGroup.style.marginTop = '8px';
+
+        const btnUpdate = document.createElement('button');
+        btnUpdate.textContent = 'Update';
+        btnUpdate.style.width = '70%';
+        btnUpdate.style.background = '#3b82f6'; 
+        btnUpdate.style.color = 'white';
+        btnUpdate.style.border = 'none';
+        btnUpdate.style.padding = '6px 8px';
+        btnUpdate.style.borderRadius = '4px';
+        btnUpdate.style.cursor = 'pointer';
+        btnUpdate.style.fontWeight = 'bold';
+
         const btnDelete = document.createElement('button');
-        btnDelete.textContent = 'Delete Stop';
-        btnDelete.style.width = '100%';
-        btnDelete.style.marginTop = '8px';
+        btnDelete.textContent = 'Delete';
+        btnDelete.style.width = '30%';
         btnDelete.style.background = '#ef4444'; 
         btnDelete.style.color = 'white';
         btnDelete.style.border = 'none';
-        btnDelete.style.padding = '4px 8px';
+        btnDelete.style.padding = '6px 4px';
         btnDelete.style.borderRadius = '4px';
         btnDelete.style.cursor = 'pointer';
         btnDelete.style.fontWeight = 'bold';
+        btnDelete.style.fontSize = '11px';
 
-        popupContainer.appendChild(titleNode);
-        popupContainer.appendChild(lineBreak);
-        popupContainer.appendChild(idLabel);
-        popupContainer.appendChild(codeNode);
-        popupContainer.appendChild(btnDelete);
+        buttonGroup.appendChild(btnUpdate);
+        buttonGroup.appendChild(btnDelete);
+
+        popupContainer.appendChild(viewModeDiv);
+        popupContainer.appendChild(editModeDiv);
+        popupContainer.appendChild(buttonGroup);
 
         marker.bindPopup(popupContainer);
         stopsLayer.addLayer(marker);
+
+        btnUpdate.addEventListener('click', () => {
+            if (editModeDiv.style.display === 'none') {
+                viewModeDiv.style.display = 'none';
+                editModeDiv.style.display = 'block';
+                btnUpdate.textContent = 'Cancel';
+                btnUpdate.style.background = '#6b7280';
+                inputEditName.focus();
+            } else {
+                viewModeDiv.style.display = 'block';
+                editModeDiv.style.display = 'none';
+                btnUpdate.textContent = 'Update';
+                btnUpdate.style.background = '#3b82f6';
+                inputEditName.value = stop.stop_name;
+            }
+        });
+
+        btnSaveUpdate.addEventListener('click', async () => {
+            const newName = inputEditName.value.trim();
+            if (!newName) {
+                alert('Stop Name cannot be left blank!');
+                return;
+            }
+
+            btnSaveUpdate.disabled = true;
+            btnSaveUpdate.textContent = 'Updating...';
+
+            const success = await updateStop(stop.stop_id, newName, stop.stop_lat, stop.stop_lon);
+
+            if (success) {
+                stop.stop_name = newName;
+                titleNode.textContent = newName;
+                
+                viewModeDiv.style.display = 'block';
+                editModeDiv.style.display = 'none';
+                btnUpdate.textContent = 'Update';
+                btnUpdate.style.background = '#3b82f6';
+                
+                marker.closePopup();
+                alert(`Stop changed successfully to "${newName}".`);
+            }
+            
+            btnSaveUpdate.disabled = false;
+            btnSaveUpdate.textContent = 'Save Changes';
+        });
 
         btnDelete.addEventListener('click', async () => {
             const confirmDelete = confirm(`Are you sure you want to permanently delete stop "${stop.stop_name}" (${stop.stop_id})?`);
             if (!confirmDelete) return;
 
             btnDelete.disabled = true;
-            btnDelete.textContent = 'Deleting...';
+            btnDelete.textContent = '...';
 
             const isDeleted = await deleteStop(stop.stop_id);
 
@@ -107,7 +206,7 @@ async function getCornerCoordinates() {
                 drawSequenceRoute();
             } else {
                 btnDelete.disabled = false;
-                btnDelete.textContent = 'Delete Stop';
+                btnDelete.textContent = 'Delete';
             }
         });
     });
@@ -699,4 +798,13 @@ map.on('mouseup', async () => {
         alert(`Successfully batch deleted ${targetsToDelete.length} stops.`);
         drawSequenceRoute(); 
     }
+});
+
+map.on('contextmenu', (e) => {
+    const { lat, lng } = e.latlng;
+    
+    L.popup()
+        .setLatLng(e.latlng)
+        .setContent(`${lat.toFixed(5)}, ${lng.toFixed(5)}`)
+        .openOn(map);
 });
