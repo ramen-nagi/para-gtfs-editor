@@ -4,7 +4,8 @@ import {
     getTripsByRoute, 
     getStopTimesForTrip,
     createNewStop,
-    getNextStopId
+    getNextStopId,
+    deleteStop
 } from './supabaseClient.js';
 
 let map = L.map('map', {minZoom : 14});
@@ -49,6 +50,8 @@ async function getCornerCoordinates() {
         const marker = L.marker([stop.stop_lat, stop.stop_lon]);
         
         const popupContainer = document.createElement('div');
+        popupContainer.style.minWidth = '160px';
+
         const titleNode = document.createElement('strong');
         titleNode.textContent = stop.stop_name;
         const lineBreak = document.createElement('br');
@@ -56,13 +59,49 @@ async function getCornerCoordinates() {
         const codeNode = document.createElement('code');
         codeNode.textContent = stop.stop_id;
 
+        const btnDelete = document.createElement('button');
+        btnDelete.textContent = 'Delete Stop';
+        btnDelete.style.width = '100%';
+        btnDelete.style.marginTop = '8px';
+        btnDelete.style.background = '#ef4444'; 
+        btnDelete.style.color = 'white';
+        btnDelete.style.border = 'none';
+        btnDelete.style.padding = '4px 8px';
+        btnDelete.style.borderRadius = '4px';
+        btnDelete.style.cursor = 'pointer';
+        btnDelete.style.fontWeight = 'bold';
+
         popupContainer.appendChild(titleNode);
         popupContainer.appendChild(lineBreak);
         popupContainer.appendChild(idLabel);
         popupContainer.appendChild(codeNode);
+        popupContainer.appendChild(btnDelete);
 
         marker.bindPopup(popupContainer);
         stopsLayer.addLayer(marker);
+
+        // Delete button click logic
+        btnDelete.addEventListener('click', async () => {
+            const confirmDelete = confirm(`Are you sure you want to permanently delete stop "${stop.stop_name}" (${stop.stop_id})?`);
+            if (!confirmDelete) return;
+
+            btnDelete.disabled = true;
+            btnDelete.textContent = 'Deleting...';
+
+            const isDeleted = await deleteStop(stop.stop_id);
+
+            if (isDeleted) {
+                stopsLayer.removeLayer(marker);
+                if (stopCoordinatesCache[stop.stop_id]) {
+                    delete stopCoordinatesCache[stop.stop_id];
+                }
+                alert(`Stop "${stop.stop_name}" was successfully deleted.`);
+                drawSequenceRoute();
+            } else {
+                btnDelete.disabled = false;
+                btnDelete.textContent = 'Delete Stop';
+            }
+        });
     });
 
     drawSequenceRoute();
@@ -439,18 +478,55 @@ map.on('click', async (e) => {
             const permanentMarker = L.marker([lat, lng]);
             
             const content = document.createElement('div');
+            content.style.minWidth = '160px';
+            
             const title = document.createElement('strong');
             title.textContent = stopName;
             const code = document.createElement('code');
             code.textContent = stopId;
+
+            const btnDeleteNew = document.createElement('button');
+            btnDeleteNew.textContent = 'Delete Stop';
+            btnDeleteNew.style.width = '100%';
+            btnDeleteNew.style.marginTop = '8px';
+            btnDeleteNew.style.background = '#ef4444'; 
+            btnDeleteNew.style.color = 'white';
+            btnDeleteNew.style.border = 'none';
+            btnDeleteNew.style.padding = '4px 8px';
+            btnDeleteNew.style.borderRadius = '4px';
+            btnDeleteNew.style.cursor = 'pointer';
+            btnDeleteNew.style.fontWeight = 'bold';
             
             content.appendChild(title);
             content.appendChild(document.createElement('br'));
             content.appendChild(document.createTextNode('ID: '));
             content.appendChild(code);
+            content.appendChild(btnDeleteNew);
 
             permanentMarker.bindPopup(content);
             stopsLayer.addLayer(permanentMarker);
+
+            btnDeleteNew.addEventListener('click', async () => {
+                const confirmDelete = confirm(`Are you sure you want to permanently delete stop "${stopName}" (${stopId})?`);
+                if (!confirmDelete) return;
+
+                btnDeleteNew.disabled = true;
+                btnDeleteNew.textContent = 'Deleting...';
+
+                const isDeleted = await deleteStop(stopId);
+
+                if (isDeleted) {
+                    stopsLayer.removeLayer(permanentMarker);
+                    if (stopCoordinatesCache[stopId]) {
+                        delete stopCoordinatesCache[stopId];
+                    }
+                    alert(`Stop "${stopName}" was successfully deleted.`);
+                    drawSequenceRoute();
+                } else {
+                    btnDeleteNew.disabled = false;
+                    btnDeleteNew.textContent = 'Delete Stop';
+                }
+            });
 
             map.closePopup();
             map.removeLayer(tempMarker);

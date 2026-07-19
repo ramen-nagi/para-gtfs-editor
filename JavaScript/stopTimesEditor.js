@@ -1,4 +1,3 @@
-// This file initializes and exports global engine operations for the UI table grid
 window.GTFSEditor = {
     initializeTable: function(tableBody, globalTripIdInput, btnSubmitGtfs, saveCallback) {
         

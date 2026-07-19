@@ -136,10 +136,31 @@ export async function createNewStop(stopId, stopName, lat, lon) {
     return true;
 }
 
+export async function deleteStop(stopId) {
+    const { error } = await _supabase
+        .from('stops')
+        .delete()
+        .eq('stop_id', stopId);
+
+    if (error) {
+        console.error(`Failed to delete stop ${stopId}:`, error.message);
+        
+        if (error.code === '23503') {
+            alert(`Cannot delete stop ${stopId} because it is currently used in active trip sequences (stop_times). Remove it from those trips first.`);
+        } else {
+            alert(`Database Error: ${error.message}`);
+        }
+        return false;
+    }
+
+    return true;
+}
+
 export async function getNextStopId() {
     const { data, error } = await _supabase
         .from('stops')
-        .select('stop_id');
+        .select('stop_id')
+        .order('stop_id', { ascending: false });
     
     if (error) {
         alert("Error: " + error.message);
