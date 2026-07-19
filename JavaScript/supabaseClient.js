@@ -31,6 +31,21 @@ export async function getValidStops(minLatLng, maxLatLng) {
     return data;
 }
 
+export async function deleteRoute(routeId) {
+    const { error } = await _supabase
+        .from('routes')
+        .delete()
+        .eq('route_id', routeId);
+
+    if (error) {
+        console.error(`Failed to delete route ${routeId}:`, error.message);
+        alert(`Database Error: ${error.message}`);
+        return false;
+    }
+
+    return true;
+}
+
 export async function searchRoutes(userInput) {
     if (!userInput.trim()) return [];
 

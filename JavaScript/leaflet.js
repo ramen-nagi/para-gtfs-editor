@@ -5,7 +5,8 @@ import {
     getStopTimesForTrip,
     createNewStop,
     getNextStopId,
-    deleteStop
+    deleteStop,
+    deleteRoute // 1. Added the new deleteRoute import
 } from './supabaseClient.js';
 
 let map = L.map('map', {minZoom : 14});
@@ -23,6 +24,8 @@ const activeTripStopsLayer = L.layerGroup().addTo(map);
 
 const stopCoordinatesCache = {}; 
 let activePolyline = null;
+
+let currentSelectedRouteId = null; 
 
 let minLatLng = {};
 let maxLatLng = {};
@@ -80,7 +83,6 @@ async function getCornerCoordinates() {
         marker.bindPopup(popupContainer);
         stopsLayer.addLayer(marker);
 
-        // Delete button click logic
         btnDelete.addEventListener('click', async () => {
             const confirmDelete = confirm(`Are you sure you want to permanently delete stop "${stop.stop_name}" (${stop.stop_id})?`);
             if (!confirmDelete) return;
@@ -163,6 +165,23 @@ const displayRouteName = document.getElementById('display-route-name');
 const displayRouteId = document.getElementById('display-route-id');
 const displayRouteTrips = document.getElementById('display-route-trips');
 
+const btnDeleteRoute = document.createElement('button');
+btnDeleteRoute.textContent = 'Delete Selected Route';
+btnDeleteRoute.style.display = 'none'; 
+btnDeleteRoute.style.marginTop = '12px';
+btnDeleteRoute.style.background = '#dc2626'; 
+btnDeleteRoute.style.color = 'white';
+btnDeleteRoute.style.border = 'none';
+btnDeleteRoute.style.padding = '8px 12px';
+btnDeleteRoute.style.borderRadius = '4px';
+btnDeleteRoute.style.cursor = 'pointer';
+btnDeleteRoute.style.fontWeight = 'bold';
+btnDeleteRoute.style.width = '100%';
+
+if (displayRouteTrips && displayRouteTrips.parentNode) {
+    displayRouteTrips.parentNode.appendChild(btnDeleteRoute);
+}
+
 routeForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const searchTerm = routeInput.value;
@@ -186,6 +205,9 @@ routeForm.addEventListener('submit', async (e) => {
             displayRouteId.textContent = route.route_id;
             dropdownContainer.style.display = 'none';
 
+            currentSelectedRouteId = route.route_id;
+            btnDeleteRoute.style.display = 'block';
+
             displayRouteTrips.textContent = 'Loading trips...';
             const associatedTrips = await getTripsByRoute(route.route_id);
 
@@ -200,6 +222,41 @@ routeForm.addEventListener('submit', async (e) => {
     });
 
     dropdownContainer.style.display = 'block';
+});
+
+// 3. Click handler for the Delete Route button
+btnDeleteRoute.addEventListener('click', async () => {
+    if (!currentSelectedRouteId) return;
+
+    const routeName = displayRouteName.textContent;
+    const confirmMsg = `WARNING: Are you sure you want to permanently delete the route "${routeName}" (${currentSelectedRouteId})?\n\nThis will automatically cascade delete all associated trips and stop sequences via database cascade constraints!`;
+    
+    const doubleCheck = confirm(confirmMsg);
+    if (!doubleCheck) return;
+
+    btnDeleteRoute.disabled = true;
+    btnDeleteRoute.textContent = 'Cascading Deletions...';
+
+    const isDeleted = await deleteRoute(currentSelectedRouteId);
+
+    if (isDeleted) {
+        alert(`Route "${routeName}" and all dependencies successfully removed.`);
+        
+        routeInput.value = '';
+        displayRouteName.textContent = '---';
+        displayRouteId.textContent = '---';
+        displayRouteTrips.textContent = '---';
+        btnDeleteRoute.style.display = 'none';
+        currentSelectedRouteId = null;
+
+        tableBody.textContent = '';
+        appendNewTrailingRow();
+        reindexSequences();
+        drawSequenceRoute();
+    } else {
+        btnDeleteRoute.disabled = false;
+        btnDeleteRoute.textContent = 'Delete Selected Route';
+    }
 });
 
 document.addEventListener('click', (e) => {
