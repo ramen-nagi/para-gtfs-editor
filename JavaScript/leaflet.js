@@ -3,13 +3,15 @@ import {
     searchRoutes, 
     getTripsByRoute, 
     getStopTimesForTrip,
+    saveStopTimes,
     createNewStop,
     getNextStopId,
     deleteStop,
-    deleteRoute // 1. Added the new deleteRoute import
+    deleteRoute,
+    deleteStopsBatch 
 } from './supabaseClient.js';
 
-let map = L.map('map', {minZoom : 14});
+let map = L.map('map', {minZoom : 12});
 map.setView([14.588174988912147, 121.04466079942593], 14);
 
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -17,14 +19,14 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
 
-const stopsLayer = L.layerGroup().addTo(map);
+const markerMapCache = {};
 
+const stopsLayer = L.layerGroup().addTo(map);
 const routeLineLayer = L.layerGroup().addTo(map);
 const activeTripStopsLayer = L.layerGroup().addTo(map);
 
 const stopCoordinatesCache = {}; 
 let activePolyline = null;
-
 let currentSelectedRouteId = null; 
 
 let minLatLng = {};
@@ -44,6 +46,8 @@ async function getCornerCoordinates() {
 
     const stopsData = await getValidStops(minLatLng, maxLatLng);
     stopsLayer.clearLayers();
+    // Clear the marker reference map cache on layer refreshes
+    for (let key in markerMapCache) delete markerMapCache[key];
 
     if (!stopsData) return;
 
@@ -51,6 +55,7 @@ async function getCornerCoordinates() {
         stopCoordinatesCache[stop.stop_id] = { lat: stop.stop_lat, lon: stop.stop_lon };
 
         const marker = L.marker([stop.stop_lat, stop.stop_lon]);
+        markerMapCache[stop.stop_id] = marker; // Store reference for selection actions
         
         const popupContainer = document.createElement('div');
         popupContainer.style.minWidth = '160px';
@@ -94,6 +99,7 @@ async function getCornerCoordinates() {
 
             if (isDeleted) {
                 stopsLayer.removeLayer(marker);
+                delete markerMapCache[stop.stop_id];
                 if (stopCoordinatesCache[stop.stop_id]) {
                     delete stopCoordinatesCache[stop.stop_id];
                 }
@@ -206,7 +212,7 @@ routeForm.addEventListener('submit', async (e) => {
             dropdownContainer.style.display = 'none';
 
             currentSelectedRouteId = route.route_id;
-            btnDeleteRoute.style.display = 'block';
+            btnDeleteRoute.style.display = 'block'; 
 
             displayRouteTrips.textContent = 'Loading trips...';
             const associatedTrips = await getTripsByRoute(route.route_id);
@@ -224,7 +230,6 @@ routeForm.addEventListener('submit', async (e) => {
     dropdownContainer.style.display = 'block';
 });
 
-// 3. Click handler for the Delete Route button
 btnDeleteRoute.addEventListener('click', async () => {
     if (!currentSelectedRouteId) return;
 
@@ -409,16 +414,16 @@ btnLoadGtfs.addEventListener('click', async () => {
     btnLoadGtfs.textContent = 'Load Stop Times';
 });
 
-btnSubmitGtfs.addEventListener('click', () => {
+btnSubmitGtfs.addEventListener('click', async () => {
     const tripId = globalTripIdInput.value.trim();
     if (!tripId) {
-        alert('Please assign a Global Trip ID before exporting.');
+        alert('Please assign a Global Trip ID before saving.');
         globalTripIdInput.focus();
         return;
     }
 
     const rows = tableBody.querySelectorAll('.editor-row');
-    const formattedRows = [];
+    const recordsPayload = [];
 
     for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -430,27 +435,42 @@ btnSubmitGtfs.addEventListener('click', () => {
         }
 
         if (!stopId) {
-            alert(`Row at Sequence ${sequence} contains an empty Stop ID.`);
+            alert(`Validation Error: Row at Sequence ${sequence} contains an empty Stop ID.`);
             return;
         }
 
-        formattedRows.push(`(${tripId}, ${sequence}, '${stopId}')`);
+        recordsPayload.push({
+            trip_id: tripId,
+            stop_sequence: sequence,
+            stop_id: stopId
+        });
     }
 
-    if (formattedRows.length === 0) {
-        alert('The grid layout is empty!');
-        return;
+    btnSubmitGtfs.disabled = true;
+    btnSubmitGtfs.textContent = 'Saving Sequence to DB...';
+
+    try {
+        const isSaved = await saveStopTimes(tripId, recordsPayload);
+
+        if (isSaved) {
+            alert(`Trip sequence schedules for Trip ID "${tripId}" updated successfully!`);
+        } else {
+            alert('Failed to save changes. Check the browser console tools for error logs.');
+        }
+    } catch (err) {
+        console.error("Critical execution breakdown saving stop times:", err);
+        alert(`An unexpected error occurred: ${err.message}`);
+    } finally {
+        btnSubmitGtfs.disabled = false;
+        btnSubmitGtfs.textContent = 'Submit Sequence Changes';
     }
-
-    const sqlOutput = formattedRows.join(',\n') + ';';
-
-    console.log(`insert into stop_times\nvalues ${sqlOutput}`);
-    alert('SQL Insert rows printed to the console!');
 });
 
 let tempMarker = null;
 
 map.on('click', async (e) => {
+    if (e.originalEvent.shiftKey) return;
+
     const { lat, lng } = e.latlng;
 
     if (tempMarker) {
@@ -533,6 +553,7 @@ map.on('click', async (e) => {
             stopCoordinatesCache[stopId] = { lat: lat, lon: lng };
 
             const permanentMarker = L.marker([lat, lng]);
+            markerMapCache[stopId] = permanentMarker;
             
             const content = document.createElement('div');
             content.style.minWidth = '160px';
@@ -574,6 +595,7 @@ map.on('click', async (e) => {
 
                 if (isDeleted) {
                     stopsLayer.removeLayer(permanentMarker);
+                    delete markerMapCache[stopId];
                     if (stopCoordinatesCache[stopId]) {
                         delete stopCoordinatesCache[stopId];
                     }
@@ -603,5 +625,78 @@ map.on('popupclose', () => {
     if (tempMarker) {
         map.removeLayer(tempMarker);
         tempMarker = null;
+    }
+});
+
+let selectionRectangle = null;
+let startLatLng = null;
+
+map.on('mousedown', (e) => {
+    if (!e.originalEvent.shiftKey) return;
+
+    map.dragging.disable();
+
+    startLatLng = e.latlng;
+
+    selectionRectangle = L.rectangle([startLatLng, startLatLng], {
+        color: "#ef4444", 
+        weight: 2,
+        fillColor: "#f87171",
+        fillOpacity: 0.3,
+        dashArray: "5, 5"   
+    }).addTo(map);
+});
+
+map.on('mousemove', (e) => {
+    if (!selectionRectangle || !startLatLng) return;
+    
+    selectionRectangle.setBounds([startLatLng, e.latlng]);
+});
+
+map.on('mouseup', async () => {
+    if (!selectionRectangle) return;
+
+    const bounds = selectionRectangle.getBounds();
+
+    map.dragging.enable();
+
+    const targetsToDelete = [];
+    
+    for (const stopId in stopCoordinatesCache) {
+        const coords = stopCoordinatesCache[stopId];
+        const latLngObj = L.latLng(coords.lat, coords.lon);
+        
+        if (bounds.contains(latLngObj)) {
+            targetsToDelete.push(stopId);
+        }
+    }
+
+    map.removeLayer(selectionRectangle);
+    selectionRectangle = null;
+    startLatLng = null;
+
+    if (targetsToDelete.length === 0) {
+        alert("No stops were found within the selected box area.");
+        return;
+    }
+
+    const promptMessage = `MASS DELETE ACTION:\nYou have highlighted ${targetsToDelete.length} stops inside the bounding region.\n\nAre you sure you want to permanently delete ALL of them from your Supabase instance?`;
+    
+    if (!confirm(promptMessage)) return;
+
+    const success = await deleteStopsBatch(targetsToDelete);
+
+    if (success) {
+        targetsToDelete.forEach(stopId => {
+            const markerRef = markerMapCache[stopId];
+            if (markerRef) {
+                stopsLayer.removeLayer(markerRef);
+                delete markerMapCache[stopId];
+            }
+            delete stopCoordinatesCache[stopId];
+        });
+
+        alert(`Successfully batch deleted ${targetsToDelete.length} stops.`);
+        drawSequenceRoute(); 
     }
 });

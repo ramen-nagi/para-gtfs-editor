@@ -96,6 +96,33 @@ export async function getStopTimesForTrip(tripId) {
     return data;
 }
 
+export async function saveStopTimes(tripId, stopTimesArray) {
+    const { error: deleteError } = await _supabase
+        .from('stop_times')
+        .delete()
+        .eq('trip_id', tripId);
+
+    if (deleteError) {
+        console.error(`Failed to clear old stop times for trip ${tripId}:`, deleteError.message);
+        alert(`Clear Error: ${deleteError.message}`);
+        return false;
+    }
+
+    if (stopTimesArray.length === 0) return true;
+
+    const { error: insertError } = await _supabase
+        .from('stop_times')
+        .insert(stopTimesArray);
+
+    if (insertError) {
+        console.error(`Failed to insert new stop times for trip ${tripId}:`, insertError.message);
+        alert(`Insert Error: ${insertError.message}`);
+        return false;
+    }
+
+    return true;
+}
+
 export async function createTripWithStopTimes(routeId, tripId, stopTimes) {
     const { error: tripError } = await _supabase
         .from('trips')
@@ -151,6 +178,25 @@ export async function createNewStop(stopId, stopName, lat, lon) {
     return true;
 }
 
+export async function updateStop(stopId, stopName, stopLat, stopLon) {
+    const { error } = await _supabase
+        .from('stops')
+        .update({
+            stop_name: stopName,
+            stop_lat: stopLat,
+            stop_lon: stopLon
+        })
+        .eq('stop_id', stopId);
+
+    if (error) {
+        console.error(`Failed to update stop ${stopId}:`, error.message);
+        alert(`Database Error during stop update: ${error.message}`);
+        return false;
+    }
+
+    return true;
+}
+
 export async function deleteStop(stopId) {
     const { error } = await _supabase
         .from('stops')
@@ -171,38 +217,37 @@ export async function deleteStop(stopId) {
     return true;
 }
 
+export async function deleteStopsBatch(stopIdsArray) {
+    if (!stopIdsArray || stopIdsArray.length === 0) return false;
+    
+    const { error } = await _supabase
+        .from('stops')
+        .delete()
+        .in('stop_id', stopIdsArray);
+
+    if (error) {
+        console.error(`Failed to batch delete stops:`, error.message);
+        if (error.code === '23503') {
+            alert("Mass deletion aborted: Some selected stops are currently being used in active trip sequences (stop_times). Please clear them from your trip schedules first.");
+        } else {
+            alert(`Database Error during mass deletion: ${error.message}`);
+        }
+        return false;
+    }
+
+    return true;
+}
+
+
 export async function getNextStopId() {
     const { data, error } = await _supabase
-        .from('stops')
-        .select('stop_id')
-        .order('stop_id', { ascending: false });
-    
+        .rpc('get_next_ltfrb_stop_id');
+
     if (error) {
-        alert("Error: " + error.message);
-        return 'LTFRB_0001'; 
+        console.error("Failed to compute next stop ID via RPC:", error.message);
+        alert("Error generating next stop ID: " + error.message);
+        return 'LTFRB_0001';
     }
 
-    if (!data || data.length === 0) {
-        return 'LTFRB_0001'; 
-    }
-
-    let highestNum = 0;
-
-    data.forEach(row => {
-        if (row.stop_id && row.stop_id.includes('_')) {
-            const parts = row.stop_id.split('_');
-            const numPart = parts[parts.length - 1];
-            const parsedNum = parseInt(numPart, 10);
-
-            if (!isNaN(parsedNum) && parsedNum > highestNum) {
-                highestNum = parsedNum;
-            }
-        }
-    });
-
-    const nextNum = highestNum + 1;
-
-    const paddedNumber = String(nextNum).padStart(4, '0');
-    
-    return `LTFRB_${paddedNumber}`;
+    return data || 'LTFRB_0001';
 }
