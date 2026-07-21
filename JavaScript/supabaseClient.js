@@ -46,6 +46,28 @@ export async function deleteRoute(routeId) {
     return true;
 }
 
+export async function updateRoute(currentRouteLongName, newRouteLongName) {
+    const { data, error } = await _supabase
+        .from('routes')
+        .update({ route_long_name: newRouteLongName })
+        .eq('route_long_name', currentRouteLongName)
+        .select();
+
+    if (error) {
+        console.error(`Failed to update route name:`, error.message);
+        alert(`Database Error: ${error.message}`);
+        return false;
+    }
+
+    if (!data || data.length === 0) {
+        console.error(`Update failed: 0 rows affected. Check RLS policies.`);
+        alert(`Update Failed: Permission denied by database policies or route not found.`);
+        return false;
+    }
+
+    return true;
+}
+
 export async function searchRoutes(userInput) {
     if (!userInput.trim()) return [];
 
