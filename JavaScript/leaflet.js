@@ -10,7 +10,10 @@ import {
     getNextStopId,
     deleteRoute,
     updateRoute,
-    deleteStopsBatch 
+    deleteStopsBatch,
+    generateRouteId,
+    generateTwoTripIds,
+    createNewRoute
 } from './supabaseClient.js';
 
 let map = L.map('map', {minZoom : 12});
@@ -329,14 +332,177 @@ const displayRouteName = document.getElementById('display-route-name');
 const displayRouteId = document.getElementById('display-route-id');
 const displayRouteTrips = document.getElementById('display-route-trips');
 
-// --- Route Actions Button Bar Container ---
+const btnCreateRoute = document.getElementById('btn-create-route');
+const vehicleOptions = ['PUJ', 'PUB', 'UVE', 'TODA'];
+
+let isFormOpen = false;
+let routeFormContainer = null;
+
+btnCreateRoute.addEventListener('click', async () => {
+    if (isFormOpen) {
+        if (routeFormContainer) routeFormContainer.remove();
+        isFormOpen = false;
+        btnCreateRoute.textContent = 'Create Route';
+        btnCreateRoute.style.backgroundColor = '#10b981';
+        return;
+    }
+
+    isFormOpen = true;
+    btnCreateRoute.textContent = 'Cancel Create';
+    btnCreateRoute.style.backgroundColor = '#6b7280';
+
+    routeFormContainer = document.createElement('form');
+    routeFormContainer.id = 'create-route-form';
+    routeFormContainer.style.marginTop = '12px';
+    routeFormContainer.style.padding = '12px';
+    routeFormContainer.style.border = '1px solid #e5e7eb';
+    routeFormContainer.style.borderRadius = '6px';
+    routeFormContainer.style.background = '#f9fafb';
+    routeFormContainer.style.display = 'flex';
+    routeFormContainer.style.flexDirection = 'column';
+    routeFormContainer.style.gap = '8px';
+
+    const lblVehicle = document.createElement('label');
+    lblVehicle.textContent = 'Vehicle Type Prefix:';
+    lblVehicle.style.fontSize = '12px';
+    lblVehicle.style.fontWeight = 'bold';
+
+    const selectVehicle = document.createElement('select');
+    selectVehicle.id = 'vehicle-prefix-select';
+    selectVehicle.style.padding = '6px';
+    selectVehicle.style.borderRadius = '4px';
+
+    vehicleOptions.forEach(prefix => {
+        const option = document.createElement('option');
+        option.value = prefix;
+        option.textContent = prefix;
+        selectVehicle.appendChild(option);
+    });
+
+    const lblRouteLongName = document.createElement('label');
+    lblRouteLongName.textContent = 'Route Long Name:';
+    lblRouteLongName.style.fontSize = '12px';
+    lblRouteLongName.style.fontWeight = 'bold';
+
+    const inputRouteLongName = document.createElement('input');
+    inputRouteLongName.type = 'text';
+    inputRouteLongName.id = 'input-route-long-name';
+    inputRouteLongName.placeholder = 'e.g. Cubao - Fairview via East Ave';
+    inputRouteLongName.style.padding = '6px';
+    inputRouteLongName.style.borderRadius = '4px';
+    inputRouteLongName.style.border = '1px solid #ccc';
+
+    const lblRouteId = document.createElement('label');
+    lblRouteId.textContent = 'Auto-Generated Route ID:';
+    lblRouteId.style.fontSize = '12px';
+    lblRouteId.style.fontWeight = 'bold';
+
+    const inputRouteId = document.createElement('input');
+    inputRouteId.type = 'text';
+    inputRouteId.id = 'input-route-id';
+    inputRouteId.disabled = true;
+    inputRouteId.value = 'Generating...';
+    inputRouteId.style.padding = '6px';
+    inputRouteId.style.borderRadius = '4px';
+    inputRouteId.style.backgroundColor = '#e5e7eb';
+    inputRouteId.style.border = '1px solid #ccc';
+
+    const lblTripIds = document.createElement('label');
+    lblTripIds.textContent = 'Auto-Generated Trip IDs (Outbound / Inbound):';
+    lblTripIds.style.fontSize = '12px';
+    lblTripIds.style.fontWeight = 'bold';
+
+    const inputTripIds = document.createElement('input');
+    inputTripIds.type = 'text';
+    inputTripIds.id = 'input-trip-ids';
+    inputTripIds.disabled = true;
+    inputTripIds.value = 'Generating...';
+    inputTripIds.style.padding = '6px';
+    inputTripIds.style.borderRadius = '4px';
+    inputTripIds.style.backgroundColor = '#e5e7eb';
+    inputTripIds.style.border = '1px solid #ccc';
+
+    const btnSaveNewRoute = document.createElement('button');
+    btnSaveNewRoute.type = 'submit';
+    btnSaveNewRoute.textContent = 'Save New Route';
+    btnSaveNewRoute.style.marginTop = '8px';
+    btnSaveNewRoute.style.padding = '8px';
+    btnSaveNewRoute.style.backgroundColor = '#10b981';
+    btnSaveNewRoute.style.color = 'white';
+    btnSaveNewRoute.style.border = 'none';
+    btnSaveNewRoute.style.borderRadius = '4px';
+    btnSaveNewRoute.style.fontWeight = 'bold';
+    btnSaveNewRoute.style.cursor = 'pointer';
+
+    routeFormContainer.appendChild(lblVehicle);
+    routeFormContainer.appendChild(selectVehicle);
+    routeFormContainer.appendChild(lblRouteLongName);
+    routeFormContainer.appendChild(inputRouteLongName);
+    routeFormContainer.appendChild(lblRouteId);
+    routeFormContainer.appendChild(inputRouteId);
+    routeFormContainer.appendChild(lblTripIds);
+    routeFormContainer.appendChild(inputTripIds);
+    routeFormContainer.appendChild(btnSaveNewRoute);
+
+btnCreateRoute.parentNode.appendChild(routeFormContainer);
+
+    let generatedTripsArray = [];
+
+    const updateGeneratedIds = async () => {
+        const prefix = selectVehicle.value;
+
+        const newRouteId = await generateRouteId(prefix);
+        generatedTripsArray = await generateTwoTripIds();
+
+        inputRouteId.value = newRouteId;
+        inputTripIds.value = generatedTripsArray.join(', ');
+    };
+
+    await updateGeneratedIds();
+
+    selectVehicle.addEventListener('change', updateGeneratedIds);
+
+    routeFormContainer.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const routeLongName = inputRouteLongName.value.trim();
+        const routeId = inputRouteId.value;
+
+        if (!routeLongName) {
+            alert('Please enter a Route Long Name.');
+            inputRouteLongName.focus();
+            return;
+        }
+
+        btnSaveNewRoute.disabled = true;
+
+        const success = await createNewRoute(routeId, routeLongName, generatedTripsArray);
+
+        if (success) {
+            alert(`Route "${routeLongName}" (${routeId}) and trips [${generatedTripsArray.join(', ')}] created successfully!`);
+
+            routeInput.value = routeLongName;
+            displayRouteName.textContent = routeLongName;
+            displayRouteId.textContent = routeId;
+            displayRouteTrips.textContent = generatedTripsArray.join(', ');
+            currentSelectedRouteId = routeId;
+
+            routeFormContainer.remove();
+            isFormOpen = false;
+            btnCreateRoute.textContent = 'Create Route';
+            btnCreateRoute.style.backgroundColor = '#10b981';
+        } else {
+            btnSaveNewRoute.disabled = false;
+            btnSaveNewRoute.textContent = 'Save New Route';
+        }
+    });
+});
+
 const routeActionGroup = document.createElement('div');
-routeActionGroup.style.display = 'none'; // Hidden by default until a route is selected
+routeActionGroup.style.display = 'none'; 
 routeActionGroup.style.gap = '8px';
 routeActionGroup.style.marginTop = '12px';
 routeActionGroup.style.width = '100%';
 
-// 1. Update Route Button (70% Width)
 const btnUpdateRoute = document.createElement('button');
 btnUpdateRoute.textContent = 'Update Route';
 btnUpdateRoute.style.width = '70%';
@@ -348,7 +514,6 @@ btnUpdateRoute.style.borderRadius = '4px';
 btnUpdateRoute.style.cursor = 'pointer';
 btnUpdateRoute.style.fontWeight = 'bold';
 
-// 2. Delete Route Button (30% Width)
 const btnDeleteRoute = document.createElement('button');
 btnDeleteRoute.textContent = 'Delete Route';
 btnDeleteRoute.style.width = '30%';
@@ -367,6 +532,10 @@ routeActionGroup.appendChild(btnDeleteRoute);
 if (displayRouteTrips && displayRouteTrips.parentNode) {
     displayRouteTrips.parentNode.appendChild(routeActionGroup);
 }
+
+btnCreateRoute.addEventListener('click', () => {
+    
+});
 
 routeForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -392,7 +561,7 @@ routeForm.addEventListener('submit', async (e) => {
             dropdownContainer.style.display = 'none';
 
             currentSelectedRouteId = route.route_id;
-            routeActionGroup.style.display = 'flex'; // Show both buttons
+            routeActionGroup.style.display = 'flex'; 
 
             displayRouteTrips.textContent = 'Loading trips...';
             const associatedTrips = await getTripsByRoute(route.route_id);
@@ -410,7 +579,6 @@ routeForm.addEventListener('submit', async (e) => {
     dropdownContainer.style.display = 'block';
 });
 
-// --- Action Trigger: Toggle Edit Input or Submit Route Name Changes ---
 btnUpdateRoute.addEventListener('click', async () => {
     const isEditing = displayRouteName.querySelector('input') !== null;
 
@@ -455,7 +623,6 @@ btnUpdateRoute.addEventListener('click', async () => {
         if (success) {
             routeInput.value = newRouteName;
             displayRouteName.textContent = newRouteName;
-            alert(`Route successfully renamed to "${newRouteName}".`);
         } else {
             displayRouteName.textContent = oldRouteName;
         }

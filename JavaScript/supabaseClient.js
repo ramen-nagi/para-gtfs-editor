@@ -260,7 +260,6 @@ export async function deleteStopsBatch(stopIdsArray) {
     return true;
 }
 
-
 export async function getNextStopId() {
     const { data, error } = await _supabase
         .rpc('get_next_ltfrb_stop_id');
@@ -272,4 +271,116 @@ export async function getNextStopId() {
     }
 
     return data || 'LTFRB_0001';
+}
+
+export async function generateRouteId(vehiclePrefix) {
+    const { data, error } = await _supabase
+        .from('routes')
+        .select('route_id')
+        .ilike('route_id', `%${vehiclePrefix}%`)
+        .order('route_id', { ascending: false })
+        .limit(1);
+    
+    if (error) {
+        alert(error.message || error);
+        return null;
+    }
+
+    let numberAsInt = 0;
+
+    if (data && data.length > 0 && data[0].route_id) {
+        const routeId = data[0].route_id;
+        const match = routeId.match(/\d+/);
+        numberAsInt = match ? parseInt(match[0], 10) : 0;
+    }
+
+    const nextNumber = numberAsInt + 1;
+
+    const newRouteId = `${vehiclePrefix}_${nextNumber}`;
+    return newRouteId;
+}
+
+export async function generateTwoTripIds() {
+    try {
+        const { data, error } = await _supabase
+            .from('trips')
+            .select('trip_id')
+            .order('trip_id', { ascending: false })
+            .limit(1);
+
+        if (error) throw error;
+
+        let tripIdAsNumber = 0;
+
+        if (data && data.length > 0 && data[0].trip_id) {
+            const parsedNum = parseInt(data[0].trip_id.trim(), 10);
+            if (!isNaN(parsedNum)) {
+                tripIdAsNumber = parsedNum;
+            }
+        }
+
+        const tripId1 = `${tripIdAsNumber + 1}`;
+        const tripId2 = `${tripIdAsNumber + 2}`;
+
+        return [tripId1, tripId2];
+    } catch (err) {
+        console.error("Error in generateTwoTripIds:", err);
+        
+        const timestamp = Date.now();
+        return [`${timestamp}`, `${timestamp + 1}`];
+    }
+}
+
+export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
+    try {
+        const { error: routeError } = await _supabase
+            .from('routes')
+            .insert([
+                {
+                    route_id: routeId,
+                    route_long_name: routeLongName,
+                    route_type: 3,
+                    route_desc: null
+                }
+            ]);
+
+        if (routeError) {
+            console.error("Failed to insert into routes table:", routeError);
+            alert(`Error creating route record: ${routeError.message}`);
+            return false;
+        }
+
+        const [tripId1, tripId2] = tripIdsArray;
+
+        const { error: tripsError } = await _supabase
+            .from('trips')
+            .insert([
+                {
+                    route_id: routeId,
+                    trip_id: tripId1,
+                    trip_headsign: null,
+                    direction_id: null,
+                    shape_id: null
+                },
+                {
+                    route_id: routeId,
+                    trip_id: tripId2,
+                    trip_headsign: null,
+                    direction_id: null,
+                    shape_id: null
+                }
+            ]);
+
+        if (tripsError) {
+            console.error("Failed to insert into trips table:", tripsError);
+            alert(`Route created, but failed to create associated trips: ${tripsError.message}`);
+            return false;
+        }
+
+        return true;
+    } catch (err) {
+        console.error("Unexpected failure inside createNewRoute():", err);
+        alert(`An unexpected error occurred while creating the route: ${err.message}`);
+        return false;
+    }
 }
