@@ -296,7 +296,7 @@ export async function generateRouteId(vehiclePrefix) {
 
     const nextNumber = numberAsInt + 1;
 
-    const newRouteId = `${vehiclePrefix}_${nextNumber}`;
+    const newRouteId = `LTFRB_${vehiclePrefix}${nextNumber}`;
     return newRouteId;
 }
 
