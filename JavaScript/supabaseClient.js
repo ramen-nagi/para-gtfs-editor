@@ -333,13 +333,27 @@ export async function generateTwoTripIds() {
 
 export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
     try {
+        let routeType;
+
+        if (routeId.includes('TODA')) {
+            routeType = 1;
+        } else if (routeId.includes('PUJ')) {
+            routeType = 3
+        } else if (routeId.includes('PUB')) {
+            routeType = 4;
+        } else if (routeId.includes('UVE')) {
+            routeType = 5;
+        } else {
+            routeType = 3;
+        }
+
         const { error: routeError } = await _supabase
             .from('routes')
             .insert([
                 {
                     route_id: routeId,
                     route_long_name: routeLongName,
-                    route_type: 3,
+                    route_type: routeType,
                     route_desc: null
                 }
             ]);
