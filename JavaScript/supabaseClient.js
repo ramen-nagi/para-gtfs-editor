@@ -2,15 +2,17 @@ const { createClient } = supabase;
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const editorSecret = import.meta.env.VITE_EDITOR_SECRET;
+export const _supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-export const _supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  global: {
-    headers: {
-      'x-gtfs-editor-secret': editorSecret,
-    },
-  },
-});
+export async function isAdmin(userId) {
+    if (!userId) return false;
+    const { data, error } = await _supabase
+        .from('admin_users')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+    return !error && Boolean(data);
+}
 
 export async function getValidStops(minLatLng, maxLatLng) {
     if (!minLatLng.lat || !maxLatLng.lat) return;
@@ -119,29 +121,16 @@ export async function getStopTimesForTrip(tripId) {
 }
 
 export async function saveStopTimes(tripId, stopTimesArray) {
-    const { error: deleteError } = await _supabase
-        .from('stop_times')
-        .delete()
-        .eq('trip_id', tripId);
-
-    if (deleteError) {
-        console.error(`Failed to clear old stop times for trip ${tripId}:`, deleteError.message);
-        alert(`Clear Error: ${deleteError.message}`);
+    const stopIds = stopTimesArray.map(row => row.stop_id);
+    const { error } = await _supabase.rpc('replace_trip_stop_times', {
+        p_trip_id: tripId,
+        p_stop_ids: stopIds
+    });
+    if (error) {
+        console.error(`Failed to replace stop times for trip ${tripId}:`, error.message);
+        alert(`Save Error: ${error.message}`);
         return false;
     }
-
-    if (stopTimesArray.length === 0) return true;
-
-    const { error: insertError } = await _supabase
-        .from('stop_times')
-        .insert(stopTimesArray);
-
-    if (insertError) {
-        console.error(`Failed to insert new stop times for trip ${tripId}:`, insertError.message);
-        alert(`Insert Error: ${insertError.message}`);
-        return false;
-    }
-
     return true;
 }
 
@@ -347,47 +336,21 @@ export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
             routeType = 3;
         }
 
-        const { error: routeError } = await _supabase
-            .from('routes')
-            .insert([
-                {
-                    route_id: routeId,
-                    route_long_name: routeLongName,
-                    route_type: routeType,
-                    route_desc: null
-                }
-            ]);
-
-        if (routeError) {
-            console.error("Failed to insert into routes table:", routeError);
-            alert(`Error creating route record: ${routeError.message}`);
+        if (!Array.isArray(tripIdsArray) || tripIdsArray.length < 2) {
+            alert('At least two trip IDs are required to create a route.');
             return false;
         }
 
-        const [tripId1, tripId2] = tripIdsArray;
+        const { error } = await _supabase.rpc('create_route_with_trips', {
+            p_route_id: routeId,
+            p_route_long_name: routeLongName,
+            p_route_type: routeType,
+            p_trip_ids: tripIdsArray
+        });
 
-        const { error: tripsError } = await _supabase
-            .from('trips')
-            .insert([
-                {
-                    route_id: routeId,
-                    trip_id: tripId1,
-                    trip_headsign: null,
-                    direction_id: null,
-                    shape_id: null
-                },
-                {
-                    route_id: routeId,
-                    trip_id: tripId2,
-                    trip_headsign: null,
-                    direction_id: null,
-                    shape_id: null
-                }
-            ]);
-
-        if (tripsError) {
-            console.error("Failed to insert into trips table:", tripsError);
-            alert(`Route created, but failed to create associated trips: ${tripsError.message}`);
+        if (error) {
+            console.error("Failed to create route and trips:", error);
+            alert(`Error creating route: ${error.message}`);
             return false;
         }
 

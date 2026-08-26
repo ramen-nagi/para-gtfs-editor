@@ -15,22 +15,25 @@ import {
     generateTwoTripIds,
     createNewRoute
 } from './supabaseClient.js';
+import { createMapController } from './mapController.js';
+import { validateTripStopIds } from './tripEditor.js';
+import { validateNewRoute } from './routeEditor.js';
+import { validateStop } from './stopEditor.js';
 
-let map = L.map('map', {minZoom : 12});
-map.setView([14.588174988912147, 121.04466079942593], 14);
+const mapController = createMapController('map');
+let map = mapController.map;
 
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-}).addTo(map);
+window.addEventListener('gtfs-editor-visible', () => {
+    window.setTimeout(() => map.invalidateSize(), 100);
+});
 
-const markerMapCache = {};
+const markerMapCache = mapController.markerCache;
 
-const stopsLayer = L.layerGroup().addTo(map);
-const routeLineLayer = L.layerGroup().addTo(map);
-const activeTripStopsLayer = L.layerGroup().addTo(map);
+const stopsLayer = mapController.stopsLayer;
+const routeLineLayer = mapController.routeLineLayer;
+const activeTripStopsLayer = mapController.activeTripStopsLayer;
 
-const stopCoordinatesCache = {}; 
+const stopCoordinatesCache = mapController.coordinatesCache;
 let activePolyline = null;
 let currentSelectedRouteId = null; 
 
@@ -472,6 +475,11 @@ btnCreateRoute.parentNode.appendChild(routeFormContainer);
             inputRouteLongName.focus();
             return;
         }
+        const routeValidation = validateNewRoute(routeLongName, generatedTripsArray);
+        if (!routeValidation.valid) {
+            alert(routeValidation.error);
+            return;
+        }
 
         btnSaveNewRoute.disabled = true;
 
@@ -849,6 +857,12 @@ btnSubmitGtfs.addEventListener('click', async () => {
         });
     }
 
+    const sequenceValidation = validateTripStopIds(recordsPayload.map(row => row.stop_id));
+    if (!sequenceValidation.valid) {
+        alert(sequenceValidation.error);
+        return;
+    }
+
     btnSubmitGtfs.disabled = true;
     btnSubmitGtfs.textContent = 'Saving Sequence to DB...';
 
@@ -1095,6 +1109,12 @@ map.on('click', async (e) => {
 
                 const newLat = parseFloat(parts[0].trim());
                 const newLon = parseFloat(parts[1].trim());
+
+                const stopValidation = validateStop(newName, newLat, newLon);
+                if (!stopValidation.valid) {
+                    alert(stopValidation.error);
+                    return;
+                }
 
                 if (isNaN(newLat) || isNaN(newLon)) {
                     alert('Invalid coordinate format.');

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <title>GTFS Editor for Para</title>
+  <script type="module" crossorigin src="/assets/index-DoAUmvyK.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-DCMB2LXx.css">
+</head>
+
+<body>
+    <main id="auth-screen" class="auth-screen" hidden>
+        <form id="login-form" class="auth-card">
+            <h1>GTFS Editor</h1>
+            <p>Sign in with an administrator account to continue.</p>
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" autocomplete="email" required>
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" autocomplete="current-password" required>
+            <button type="submit" id="login-button">Sign in</button>
+            <p id="auth-message" class="auth-message" role="alert"></p>
+        </form>
+    </main>
+    <div class="workstation" hidden>
+
+        <div class="left-column">
+            <div class="route-search-container">
+                <form id="route-search-form">
+                    <label for="route-input">Route:</label>
+                    <input type="text" id="route-input" autocomplete="off" placeholder="Search routes...">
+                    <button type="submit">Search</button>
+                    <div id="route-dropdown" class="search-dropdown"></div>
+                </form>
+                <div class="route-display-meta">
+                    <p>Route Name: <span id="display-route-name">None selected</span></p>
+                    <p>Route ID: <span id="display-route-id">None selected</span></p>
+                    <p>Trip(s): <span id="display-route-trips" class="trips-list">None found</span></p>
+                    <button id="btn-create-route">Create Route</button>
+                </div>
+            </div>
+
+            <div id="gtfs-editor-container" class="gtfs-editor">
+                <h3>GTFS Stop Times Editor</h3>
+
+                <div class="editor-header">
+                    <div class="trip-id-input-group">
+                        <label for="editor-trip-id">Global Trip ID:</label>
+                        <input type="text" id="editor-trip-id" placeholder="e.g. TRIP_101">
+                    </div>
+                    <div class="editor-actions-group">
+                        <button id="btn-load-gtfs" class="btn-load-sequence">Load Stop Times</button>
+                        <button id="btn-submit-gtfs" class="btn-save-sequence">Save Stop Sequence</button>
+                    </div>
+                </div>
+
+                <table id="stop-sequence-table" class="editor-table">
+                    <thead>
+                        <tr>
+                            <th class="width-seq col-center">Sequence</th>
+                            <th>Stop ID</th>
+                            <th class="width-actions col-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="right-column">
+            <div id="map"></div>
+            <button class="load-stops-btn">Load Stops</button>
+            <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
+        </div>
+
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</body>
+
+</html>

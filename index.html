@@ -13,7 +13,19 @@
 </head>
 
 <body>
-    <div class="workstation">
+    <main id="auth-screen" class="auth-screen" hidden>
+        <form id="login-form" class="auth-card">
+            <h1>GTFS Editor</h1>
+            <p>Sign in with an administrator account to continue.</p>
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" autocomplete="email" required>
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" autocomplete="current-password" required>
+            <button type="submit" id="login-button">Sign in</button>
+            <p id="auth-message" class="auth-message" role="alert"></p>
+        </form>
+    </main>
+    <div class="workstation" hidden>
 
         <div class="left-column">
             <div class="route-search-container">
@@ -63,11 +75,13 @@
         <div class="right-column">
             <div id="map"></div>
             <button class="load-stops-btn">Load Stops</button>
+            <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
         </div>
 
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="./JavaScript/supabaseClient.js"></script>
+    <script type="module" src="./JavaScript/auth.js"></script>
     <script type="module" src="./JavaScript/leaflet.js"></script>
 </body>
 
