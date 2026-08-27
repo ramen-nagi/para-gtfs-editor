@@ -313,3 +313,45 @@ body {
 .auth-message { min-height: 20px; color: #b42318; }
 
 .sign-out-btn { position: absolute; top: 15px; left: 15px; z-index: 1000; padding: 8px 12px; border: 0; border-radius: 4px; cursor: pointer; }
+
+.editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.editor-toolbar h1 {
+    margin: 0;
+    color: #1f2937;
+    font-size: 22px;
+}
+
+.editor-toolbar .sign-out-btn {
+    position: static;
+    z-index: auto;
+    color: #374151;
+    background: #f3f4f6;
+    font-weight: 600;
+}
+
+.editor-toolbar .sign-out-btn:hover {
+    color: #111827;
+    background: #e5e7eb;
+}
+
+.bundle-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border: 1px solid #d9e2ec;
+    border-radius: 6px;
+    background: #f8fafc;
+}
+
+.bundle-panel h2 { margin: 0 0 4px; font-size: 1rem; }
+.bundle-panel p { margin: 0; color: #52606d; font-size: .875rem; }
+.bundle-panel button { white-space: nowrap; cursor: pointer; }

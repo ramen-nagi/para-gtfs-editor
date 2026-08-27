@@ -9,8 +9,8 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <title>GTFS Editor for Para</title>
-  <script type="module" crossorigin src="/assets/index-DoAUmvyK.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-DCMB2LXx.css">
+  <script type="module" crossorigin src="/assets/index-DCgvrmwb.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-CxyLKMm_.css">
 </head>
 
 <body>
@@ -29,6 +29,17 @@
     <div class="workstation" hidden>
 
         <div class="left-column">
+            <div class="editor-toolbar">
+                <h1>GTFS Editor</h1>
+                <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
+            </div>
+            <section class="bundle-panel" aria-labelledby="bundle-title">
+                <div>
+                    <h2 id="bundle-title">GTFS bundle</h2>
+                    <p id="bundle-status">Build a compressed SQLite bundle for the Flutter app.</p>
+                </div>
+                <button id="build-bundle-btn" type="button">Build GTFS Bundle</button>
+            </section>
             <div class="route-search-container">
                 <form id="route-search-form">
                     <label for="route-input">Route:</label>
@@ -76,7 +87,6 @@
         <div class="right-column">
             <div id="map"></div>
             <button class="load-stops-btn">Load Stops</button>
-            <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
         </div>
 
     </div>

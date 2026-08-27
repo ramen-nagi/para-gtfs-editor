@@ -11,7 +11,11 @@ export async function isAdmin(userId) {
         .select('user_id')
         .eq('user_id', userId)
         .maybeSingle();
-    return !error && Boolean(data);
+    if (error) {
+        console.error('Failed to verify administrator access:', error);
+        throw error;
+    }
+    return Boolean(data);
 }
 
 export async function getValidStops(minLatLng, maxLatLng) {

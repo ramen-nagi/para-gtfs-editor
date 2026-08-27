@@ -28,6 +28,17 @@
     <div class="workstation" hidden>
 
         <div class="left-column">
+            <div class="editor-toolbar">
+                <h1>GTFS Editor</h1>
+                <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
+            </div>
+            <section class="bundle-panel" aria-labelledby="bundle-title">
+                <div>
+                    <h2 id="bundle-title">GTFS bundle</h2>
+                    <p id="bundle-status">Build a compressed SQLite bundle for the Flutter app.</p>
+                </div>
+                <button id="build-bundle-btn" type="button">Build GTFS Bundle</button>
+            </section>
             <div class="route-search-container">
                 <form id="route-search-form">
                     <label for="route-input">Route:</label>
@@ -75,13 +86,13 @@
         <div class="right-column">
             <div id="map"></div>
             <button class="load-stops-btn">Load Stops</button>
-            <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
         </div>
 
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="./JavaScript/supabaseClient.js"></script>
     <script type="module" src="./JavaScript/auth.js"></script>
+    <script type="module" src="./JavaScript/bundleBuilder.js"></script>
     <script type="module" src="./JavaScript/leaflet.js"></script>
 </body>
 

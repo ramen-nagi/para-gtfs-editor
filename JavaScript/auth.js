@@ -20,11 +20,24 @@ function showEditor() {
 }
 
 async function validateSession(session) {
-    if (!session || !(await isAdmin(session.user.id))) {
-        if (session) await _supabase.auth.signOut();
-        showLogin(session ? 'This account does not have administrator access.' : '');
+    if (!session) {
+        showLogin();
         return false;
     }
+
+    try {
+        if (!(await isAdmin(session.user.id))) {
+            await _supabase.auth.signOut();
+            showLogin('This account does not have administrator access.');
+            return false;
+        }
+    } catch (error) {
+        console.error('Administrator verification failed:', error);
+        await _supabase.auth.signOut();
+        showLogin(`Unable to verify administrator access: ${error.message || 'database request failed.'}`);
+        return false;
+    }
+
     showEditor();
     return true;
 }
@@ -38,9 +51,8 @@ loginForm.addEventListener('submit', async (event) => {
         email: document.getElementById('login-email').value.trim(),
         password: document.getElementById('login-password').value,
     });
-    if (error || !(await validateSession(data?.session))) {
-        if (error) authMessage.textContent = 'Unable to sign in with those credentials.';
-    }
+    if (error) authMessage.textContent = error.message || 'Unable to sign in with those credentials.';
+    else await validateSession(data?.session);
     loginButton.disabled = false;
     loginButton.textContent = 'Sign in';
 });
