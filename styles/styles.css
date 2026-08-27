@@ -33,7 +33,7 @@ body {
     z-index: 1;
 }
 
-.load-stops-btn {
+.load-stops-toggle {
     position: absolute;
     top: 15px;
     right: 15px;
@@ -43,9 +43,23 @@ body {
     color: white;
     border: none;
     border-radius: 4px;
-    cursor: pointer;
     font-weight: 500;
+    cursor: pointer;
+    user-select: none;
 }
+
+.load-stops-toggle input { margin-right: 6px; }
+
+.btn-clear-selection {
+    background: #6b7280;
+    color: white;
+    border: 0;
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+
+.btn-clear-selection:hover { background: #4b5563; }
 
 .route-search-container {
     margin-bottom: 20px;
@@ -287,6 +301,41 @@ body {
     transition: background-color 0.2s ease, transform 0.1s ease;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
+
+.route-input-wrapper {
+    position: relative;
+    flex-grow: 1;
+}
+
+.route-input-wrapper input { padding-right: 28px; }
+
+.clearable-input {
+    position: relative;
+    flex-grow: 1;
+}
+
+.clearable-input input { padding-right: 28px !important; }
+
+#route-search-form .clear-input-btn,
+.clearable-input .clear-input-btn {
+    position: absolute;
+    top: 50%;
+    right: 5px;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #6b7280;
+    font-size: 20px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+#route-search-form .clear-input-btn:hover,
+.clearable-input .clear-input-btn:hover { background: #e5e7eb; color: #111827; }
 
 [hidden] { display: none !important; }
 

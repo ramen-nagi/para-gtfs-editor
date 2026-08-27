@@ -19,6 +19,7 @@ import { createMapController } from './mapController.js';
 import { validateTripStopIds } from './tripEditor.js';
 import { validateNewRoute } from './routeEditor.js';
 import { validateStop } from './stopEditor.js';
+import { makeClearableInput } from './clearableInput.js';
 
 const mapController = createMapController('map');
 let map = mapController.map;
@@ -40,7 +41,7 @@ let currentSelectedRouteId = null;
 let minLatLng = {};
 let maxLatLng = {};
 
-async function getCornerCoordinates() {
+async function getCornerCoordinates(requestId = loadStopsRequest) {
     const bounds = map.getBounds();
 
     const southWest = bounds.getSouthWest();
@@ -53,12 +54,17 @@ async function getCornerCoordinates() {
     maxLatLng.lng = northEast.lng;
 
     const stopsData = await getValidStops(minLatLng, maxLatLng);
+    if (requestId !== loadStopsRequest || !loadStopsToggle.checked) return;
     stopsLayer.clearLayers();
     for (let key in markerMapCache) delete markerMapCache[key];
 
     if (!stopsData) return;
 
-    stopsData.forEach(stop => {
+    const center = map.getCenter();
+    stopsData.sort((a, b) => {
+        const distance = stop => Math.pow(stop.stop_lat - center.lat, 2) + Math.pow(stop.stop_lon - center.lng, 2);
+        return distance(a) - distance(b);
+    }).slice(0, 10).forEach(stop => {
         stopCoordinatesCache[stop.stop_id] = { lat: stop.stop_lat, lon: stop.stop_lon };
 
         const marker = L.marker([stop.stop_lat, stop.stop_lon]);
@@ -170,6 +176,8 @@ async function getCornerCoordinates() {
         marker.bindPopup(popupContainer);
         stopsLayer.addLayer(marker);
 
+        marker.on('click', () => addStopToSequence(stop.stop_id));
+
         btnUpdate.addEventListener('click', () => {
             if (editModeDiv.style.display === 'none') {
                 viewModeDiv.style.display = 'none';
@@ -279,8 +287,27 @@ async function getCornerCoordinates() {
     drawSequenceRoute();
 }
 
-const loadStopsBtn = document.querySelector(".load-stops-btn");
-loadStopsBtn.addEventListener("click", getCornerCoordinates);
+const loadStopsToggle = document.getElementById('load-stops-toggle');
+let loadStopsTimer = null;
+let loadStopsRequest = 0;
+
+function refreshStopsForBounds() {
+    if (!loadStopsToggle.checked) return;
+    clearTimeout(loadStopsTimer);
+    loadStopsTimer = setTimeout(() => {
+        const requestId = ++loadStopsRequest;
+        getCornerCoordinates(requestId);
+    }, 250);
+}
+
+loadStopsToggle.addEventListener('change', () => {
+    if (loadStopsToggle.checked) refreshStopsForBounds();
+    else {
+        stopsLayer.clearLayers();
+        Object.keys(markerMapCache).forEach(key => delete markerMapCache[key]);
+    }
+});
+map.on('moveend', refreshStopsForBounds);
 
 function drawSequenceRoute() {
     routeLineLayer.clearLayers();
@@ -334,6 +361,14 @@ const dropdownContainer = document.getElementById('route-dropdown');
 const displayRouteName = document.getElementById('display-route-name');
 const displayRouteId = document.getElementById('display-route-id');
 const displayRouteTrips = document.getElementById('display-route-trips');
+const btnClearRoute = makeClearableInput(routeInput, () => {
+    currentSelectedRouteId = null;
+    displayRouteName.textContent = 'None selected';
+    displayRouteId.textContent = 'None selected';
+    displayRouteTrips.textContent = 'None found';
+    routeActionGroup.style.display = 'none';
+    resetTripEditor();
+}).button;
 
 const btnCreateRoute = document.getElementById('btn-create-route');
 const vehicleOptions = ['PUJ', 'PUB', 'UVE', 'TODA'];
@@ -685,6 +720,24 @@ const tableBody = document.querySelector('#stop-sequence-table tbody');
 const globalTripIdInput = document.getElementById('editor-trip-id');
 const btnSubmitGtfs = document.getElementById('btn-submit-gtfs');
 const btnLoadGtfs = document.getElementById('btn-load-gtfs');
+makeClearableInput(globalTripIdInput, resetTripEditor);
+
+function addStopToSequence(stopId) {
+    if (!globalTripIdInput.value.trim()) {
+        alert('Load or enter a Trip ID before adding stops from the map.');
+        globalTripIdInput.focus();
+        return;
+    }
+    const stopIds = [...tableBody.querySelectorAll('.input-stop-id')].map(input => input.value.trim());
+    if (stopIds.includes(stopId)) return;
+    const blankRow = [...tableBody.querySelectorAll('.editor-row')].find(row => !row.querySelector('.input-stop-id').value.trim());
+    const row = blankRow || createEditorRow();
+    if (!blankRow) tableBody.appendChild(row);
+    row.querySelector('.input-stop-id').value = stopId;
+    ensureTrailingBlankRow();
+    reindexSequences();
+    drawSequenceRoute();
+}
 
 function reindexSequences() {
     const rows = tableBody.querySelectorAll('.editor-row');
@@ -780,6 +833,14 @@ function ensureTrailingBlankRow() {
     }
 }
 
+function resetTripEditor() {
+    globalTripIdInput.value = '';
+    tableBody.textContent = '';
+    appendNewTrailingRow();
+    reindexSequences();
+    drawSequenceRoute();
+}
+
 appendNewTrailingRow();
 
 btnLoadGtfs.addEventListener('click', async () => {
@@ -871,6 +932,7 @@ btnSubmitGtfs.addEventListener('click', async () => {
 
         if (isSaved) {
             alert(`Trip sequence schedules for Trip ID "${tripId}" updated successfully!`);
+            resetTripEditor();
         } else {
             alert('Failed to save changes. Check the browser console tools for error logs.');
         }
@@ -929,9 +991,20 @@ map.on('click', async (e) => {
     labelName.style.fontSize = '12px';
     const inputName = document.createElement('input');
     inputName.type = 'text';
-    inputName.placeholder = 'e.g. Ayala Ave';
+    inputName.value = `Unnamed stop (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
     inputName.style.width = '100%';
     inputName.style.marginBottom = '10px';
+
+    try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`);
+        if (response.ok) {
+            const geocoded = await response.json();
+            const generatedName = geocoded.display_name?.trim();
+            if (generatedName) inputName.value = generatedName;
+        }
+    } catch (err) {
+        console.warn('Reverse geocoding failed; using coordinate fallback:', err);
+    }
 
     const btnSave = document.createElement('button');
     btnSave.textContent = 'Add Stop';
@@ -1075,6 +1148,7 @@ map.on('click', async (e) => {
             popupContainer.appendChild(buttonGroup);
 
             permanentMarker.bindPopup(popupContainer);
+            permanentMarker.on('click', () => addStopToSequence(stopId));
             stopsLayer.addLayer(permanentMarker);
 
             btnUpdate.addEventListener('click', () => {

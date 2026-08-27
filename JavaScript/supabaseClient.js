@@ -20,21 +20,25 @@ export async function isAdmin(userId) {
 
 export async function getValidStops(minLatLng, maxLatLng) {
     if (!minLatLng.lat || !maxLatLng.lat) return;
-
-    const {data, error} = await _supabase
-        .from('stops')
-        .select('*')
-        .gte('stop_lat', minLatLng.lat)
-        .lte('stop_lat', maxLatLng.lat)
-        .gte('stop_lon', minLatLng.lng)
-        .lte('stop_lon', maxLatLng.lng);
-    
-    if (error) {
-        console.error('Error fetching data:', error.message);
-        return;
+    const allStops = [];
+    const pageSize = 1000;
+    for (let start = 0; ; start += pageSize) {
+        const { data, error } = await _supabase
+            .from('stops')
+            .select('*')
+            .gte('stop_lat', minLatLng.lat)
+            .lte('stop_lat', maxLatLng.lat)
+            .gte('stop_lon', minLatLng.lng)
+            .lte('stop_lon', maxLatLng.lng)
+            .range(start, start + pageSize - 1);
+        if (error) {
+            console.error('Error fetching data:', error.message);
+            return;
+        }
+        allStops.push(...(data || []));
+        if (!data || data.length < pageSize) break;
     }
-
-    return data;
+    return allStops;
 }
 
 export async function deleteRoute(routeId) {

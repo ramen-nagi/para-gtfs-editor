@@ -42,7 +42,9 @@
             <div class="route-search-container">
                 <form id="route-search-form">
                     <label for="route-input">Route:</label>
-                    <input type="text" id="route-input" autocomplete="off" placeholder="Search routes...">
+                    <div class="route-input-wrapper">
+                        <input type="text" id="route-input" autocomplete="off" placeholder="Search routes...">
+                    </div>
                     <button type="submit">Search</button>
                     <div id="route-dropdown" class="search-dropdown"></div>
                 </form>
@@ -50,7 +52,7 @@
                     <p>Route Name: <span id="display-route-name">None selected</span></p>
                     <p>Route ID: <span id="display-route-id">None selected</span></p>
                     <p>Trip(s): <span id="display-route-trips" class="trips-list">None found</span></p>
-                    <button id="btn-create-route">Create Route</button>
+                    <button id="btn-create-route" type="button">Create Route</button>
                 </div>
             </div>
 
@@ -85,7 +87,10 @@
 
         <div class="right-column">
             <div id="map"></div>
-            <button class="load-stops-btn">Load Stops</button>
+            <label class="load-stops-toggle">
+                <input type="checkbox" id="load-stops-toggle">
+                <span>Show nearby stops</span>
+            </label>
         </div>
 
     </div>

@@ -6,4 +6,4 @@
 
 # Editor-specific env files
 .env.development.local
-.env.test.local
+.env.test.localnode_modules/
