@@ -1,7 +1,7 @@
-import { 
-    getValidStops, 
-    searchRoutes, 
-    getTripsByRoute, 
+import {
+    getValidStops,
+    searchRoutes,
+    getTripsByRoute,
     getStopTimesForTrip,
     saveStopTimes,
     createNewStop,
@@ -20,6 +20,8 @@ import { validateTripStopIds } from './tripEditor.js';
 import { validateNewRoute } from './routeEditor.js';
 import { validateStop } from './stopEditor.js';
 import { makeClearableInput } from './clearableInput.js';
+import { createStopPopup } from './stopMarkerPopup.js';
+import { showConfirm } from './dialog.js';
 
 const mapController = createMapController('map');
 let map = mapController.map;
@@ -35,8 +37,9 @@ const routeLineLayer = mapController.routeLineLayer;
 const activeTripStopsLayer = mapController.activeTripStopsLayer;
 
 const stopCoordinatesCache = mapController.coordinatesCache;
+const stopDataCache = {};
 let activePolyline = null;
-let currentSelectedRouteId = null; 
+let currentSelectedRouteId = null;
 
 let minLatLng = {};
 let maxLatLng = {};
@@ -66,10 +69,11 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
         return distance(a) - distance(b);
     }).slice(0, 10).forEach(stop => {
         stopCoordinatesCache[stop.stop_id] = { lat: stop.stop_lat, lon: stop.stop_lon };
+        stopDataCache[stop.stop_id] = stop;
 
         const marker = L.marker([stop.stop_lat, stop.stop_lon]);
         markerMapCache[stop.stop_id] = marker;
-        
+
         const popupContainer = document.createElement('div');
         popupContainer.style.minWidth = '220px';
 
@@ -94,7 +98,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
         const editModeDiv = document.createElement('div');
         editModeDiv.style.display = 'none';
-        
+
         const labelEditName = document.createElement('label');
         labelEditName.textContent = 'Edit Stop Name:';
         labelEditName.style.fontSize = '12px';
@@ -145,8 +149,8 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
         const btnUpdate = document.createElement('button');
         btnUpdate.textContent = 'Update';
-        btnUpdate.style.width = '70%'; 
-        btnUpdate.style.background = '#3b82f6'; 
+        btnUpdate.style.width = '70%';
+        btnUpdate.style.background = '#3b82f6';
         btnUpdate.style.color = 'white';
         btnUpdate.style.border = 'none';
         btnUpdate.style.padding = '6px 8px';
@@ -156,8 +160,8 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
         const btnDelete = document.createElement('button');
         btnDelete.textContent = 'Delete';
-        btnDelete.style.width = '30%'; 
-        btnDelete.style.background = '#ef4444'; 
+        btnDelete.style.width = '30%';
+        btnDelete.style.background = '#ef4444';
         btnDelete.style.color = 'white';
         btnDelete.style.border = 'none';
         btnDelete.style.padding = '6px 4px';
@@ -183,14 +187,14 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
                 viewModeDiv.style.display = 'none';
                 editModeDiv.style.display = 'block';
                 btnUpdate.textContent = 'Cancel';
-                btnUpdate.style.background = '#6b7280'; 
+                btnUpdate.style.background = '#6b7280';
                 inputEditName.focus();
             } else {
                 viewModeDiv.style.display = 'block';
                 editModeDiv.style.display = 'none';
                 btnUpdate.textContent = 'Update';
                 btnUpdate.style.background = '#3b82f6';
-                inputEditName.value = stop.stop_name; 
+                inputEditName.value = stop.stop_name;
                 inputEditCoords.value = `${stop.stop_lat}, ${stop.stop_lon}`;
             }
         });
@@ -231,14 +235,14 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
                 titleNode.textContent = newName;
                 coordsDisplay.textContent = `${newLat.toFixed(5)}, ${newLon.toFixed(5)}`;
-                
+
                 marker.setLatLng([newLat, newLon]);
 
                 viewModeDiv.style.display = 'block';
                 editModeDiv.style.display = 'none';
                 btnUpdate.textContent = 'Update';
                 btnUpdate.style.background = '#3b82f6';
-                
+
                 marker.closePopup();
                 drawSequenceRoute();
             } else {
@@ -248,7 +252,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
         });
 
         btnDelete.addEventListener('click', async () => {
-            const confirmDelete = confirm(`Are you sure you want to permanently delete stop "${stop.stop_name}" (${stop.stop_id})?`);
+            const confirmDelete = await showConfirm(`Are you sure you want to permanently delete stop "${stop.stop_name}" (${stop.stop_id})?`, { title: 'Delete stop', type: 'warning', confirmText: 'Delete' });
             if (!confirmDelete) return;
 
             btnDelete.disabled = true;
@@ -280,7 +284,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
             }
 
             inputEditCoords.focus();
-            inputEditCoords.select(); 
+            inputEditCoords.select();
         });
     });
 
@@ -312,7 +316,7 @@ map.on('moveend', refreshStopsForBounds);
 function drawSequenceRoute() {
     routeLineLayer.clearLayers();
     activeTripStopsLayer.clearLayers();
-    
+
     const latLngs = [];
 
     const rows = tableBody.querySelectorAll('.editor-row');
@@ -328,18 +332,24 @@ function drawSequenceRoute() {
                 latLngs.push(latLng);
 
                 const seqMarker = L.marker(latLng);
-                
-                const popupContainer = document.createElement('div');
-                const titleNode = document.createElement('strong');
-                titleNode.textContent = `Sequence #${sequenceNum}`;
-                const breakNode = document.createElement('br');
-                const textNode = document.createTextNode(`Stop ID: ${stopId}`);
-                
-                popupContainer.appendChild(titleNode);
-                popupContainer.appendChild(breakNode);
-                popupContainer.appendChild(textNode);
-                
-                seqMarker.bindPopup(popupContainer);
+
+                const stop = stopDataCache[stopId] || { stop_id: stopId, stop_name: 'Unknown stop', stop_lat: coords.lat, stop_lon: coords.lon };
+                seqMarker.bindPopup(createStopPopup(stop, seqMarker, sequenceNum, {
+                    onUpdated: updated => {
+                        stopDataCache[stopId] = updated;
+                        stopCoordinatesCache[stopId] = { lat: updated.stop_lat, lon: updated.stop_lon };
+                        drawSequenceRoute();
+                    },
+                    onDeleted: deleted => {
+                        const row = [...tableBody.querySelectorAll('.editor-row')].find(item => item.querySelector('.input-stop-id')?.value.trim() === deleted.stop_id);
+                        row?.remove();
+                        ensureTrailingBlankRow();
+                        reindexSequences();
+                        delete stopDataCache[deleted.stop_id];
+                        delete stopCoordinatesCache[deleted.stop_id];
+                        drawSequenceRoute();
+                    }
+                }));
                 activeTripStopsLayer.addLayer(seqMarker);
             }
         }
@@ -347,7 +357,7 @@ function drawSequenceRoute() {
 
     if (latLngs.length > 1) {
         activePolyline = L.polyline(latLngs, {
-            color: '#3b82f6', 
+            color: '#3b82f6',
             weight: 4,
             opacity: 0.9
         });
@@ -361,6 +371,7 @@ const dropdownContainer = document.getElementById('route-dropdown');
 const displayRouteName = document.getElementById('display-route-name');
 const displayRouteId = document.getElementById('display-route-id');
 const displayRouteTrips = document.getElementById('display-route-trips');
+const activeTripLabel = document.getElementById('active-trip-id');
 const btnClearRoute = makeClearableInput(routeInput, () => {
     currentSelectedRouteId = null;
     displayRouteName.textContent = 'None selected';
@@ -371,10 +382,12 @@ const btnClearRoute = makeClearableInput(routeInput, () => {
 }).button;
 
 const btnCreateRoute = document.getElementById('btn-create-route');
+const btnClearTrip = document.getElementById('btn-clear-trip');
 const vehicleOptions = ['PUJ', 'PUB', 'UVE', 'TODA'];
 
 let isFormOpen = false;
 let routeFormContainer = null;
+let activeTripId = null;
 
 btnCreateRoute.addEventListener('click', async () => {
     if (isFormOpen) {
@@ -482,7 +495,7 @@ btnCreateRoute.addEventListener('click', async () => {
     routeFormContainer.appendChild(inputTripIds);
     routeFormContainer.appendChild(btnSaveNewRoute);
 
-btnCreateRoute.parentNode.appendChild(routeFormContainer);
+    btnCreateRoute.parentNode.appendChild(routeFormContainer);
 
     let generatedTripsArray = [];
 
@@ -526,7 +539,8 @@ btnCreateRoute.parentNode.appendChild(routeFormContainer);
             routeInput.value = routeLongName;
             displayRouteName.textContent = routeLongName;
             displayRouteId.textContent = routeId;
-            displayRouteTrips.textContent = generatedTripsArray.join(', ');
+            resetTripEditor();
+            renderTripButtons(generatedTripsArray);
             currentSelectedRouteId = routeId;
 
             routeFormContainer.remove();
@@ -541,7 +555,7 @@ btnCreateRoute.parentNode.appendChild(routeFormContainer);
 });
 
 const routeActionGroup = document.createElement('div');
-routeActionGroup.style.display = 'none'; 
+routeActionGroup.style.display = 'none';
 routeActionGroup.style.gap = '8px';
 routeActionGroup.style.marginTop = '12px';
 routeActionGroup.style.width = '100%';
@@ -572,12 +586,13 @@ btnDeleteRoute.style.fontSize = '12px';
 routeActionGroup.appendChild(btnUpdateRoute);
 routeActionGroup.appendChild(btnDeleteRoute);
 
-if (displayRouteTrips && displayRouteTrips.parentNode) {
-    displayRouteTrips.parentNode.appendChild(routeActionGroup);
+const routeDisplayMeta = document.querySelector('.route-display-meta');
+if (routeDisplayMeta) {
+    routeDisplayMeta.appendChild(routeActionGroup);
 }
 
 btnCreateRoute.addEventListener('click', () => {
-    
+
 });
 
 routeForm.addEventListener('submit', async (e) => {
@@ -585,7 +600,7 @@ routeForm.addEventListener('submit', async (e) => {
     const searchTerm = routeInput.value;
     const matchingRoutes = await searchRoutes(searchTerm);
 
-    dropdownContainer.textContent = ''; 
+    dropdownContainer.textContent = '';
 
     if (matchingRoutes.length === 0) {
         dropdownContainer.style.display = 'none';
@@ -604,16 +619,12 @@ routeForm.addEventListener('submit', async (e) => {
             dropdownContainer.style.display = 'none';
 
             currentSelectedRouteId = route.route_id;
-            routeActionGroup.style.display = 'flex'; 
+            routeActionGroup.style.display = 'flex';
 
+            resetTripEditor();
             displayRouteTrips.textContent = 'Loading trips...';
             const associatedTrips = await getTripsByRoute(route.route_id);
-
-            if (associatedTrips && associatedTrips.length > 0) {
-                displayRouteTrips.textContent = associatedTrips.map(t => t.trip_id).join(', ');
-            } else {
-                displayRouteTrips.textContent = 'None found';
-            }
+            renderTripButtons(associatedTrips);
         });
 
         dropdownContainer.appendChild(item);
@@ -681,8 +692,8 @@ btnDeleteRoute.addEventListener('click', async () => {
 
     const routeName = displayRouteName.textContent;
     const confirmMsg = `WARNING: Are you sure you want to permanently delete the route "${routeName}" (${currentSelectedRouteId})?\n\nThis will automatically cascade delete all associated trips and stop sequences via database cascade constraints!`;
-    
-    const doubleCheck = confirm(confirmMsg);
+
+    const doubleCheck = await showConfirm(confirmMsg, { title: 'Delete route', type: 'warning', confirmText: 'Delete' });
     if (!doubleCheck) return;
 
     btnDeleteRoute.disabled = true;
@@ -692,7 +703,7 @@ btnDeleteRoute.addEventListener('click', async () => {
 
     if (isDeleted) {
         alert(`Route "${routeName}" and all dependencies successfully removed.`);
-        
+
         routeInput.value = '';
         displayRouteName.textContent = '---';
         displayRouteId.textContent = '---';
@@ -717,17 +728,9 @@ document.addEventListener('click', (e) => {
 });
 
 const tableBody = document.querySelector('#stop-sequence-table tbody');
-const globalTripIdInput = document.getElementById('editor-trip-id');
 const btnSubmitGtfs = document.getElementById('btn-submit-gtfs');
-const btnLoadGtfs = document.getElementById('btn-load-gtfs');
-makeClearableInput(globalTripIdInput, resetTripEditor);
-
 function addStopToSequence(stopId) {
-    if (!globalTripIdInput.value.trim()) {
-        alert('Load or enter a Trip ID before adding stops from the map.');
-        globalTripIdInput.focus();
-        return;
-    }
+    if (!activeTripId) return;
     const stopIds = [...tableBody.querySelectorAll('.input-stop-id')].map(input => input.value.trim());
     if (stopIds.includes(stopId)) return;
     const blankRow = [...tableBody.querySelectorAll('.editor-row')].find(row => !row.querySelector('.input-stop-id').value.trim());
@@ -793,7 +796,7 @@ function createEditorRow() {
         if (tr === rows[rows.length - 1] && inputStop.value.trim() !== '') {
             appendNewTrailingRow();
         }
-        drawSequenceRoute(); 
+        drawSequenceRoute();
     });
 
     btnInsert.addEventListener('click', () => {
@@ -801,14 +804,14 @@ function createEditorRow() {
         tr.insertAdjacentElement('afterend', nextRow);
         reindexSequences();
         nextRow.querySelector('.input-stop-id').focus();
-        drawSequenceRoute(); 
+        drawSequenceRoute();
     });
 
     btnDelete.addEventListener('click', () => {
         tr.remove();
         ensureTrailingBlankRow();
         reindexSequences();
-        drawSequenceRoute(); 
+        drawSequenceRoute();
     });
 
     return tr;
@@ -834,7 +837,9 @@ function ensureTrailingBlankRow() {
 }
 
 function resetTripEditor() {
-    globalTripIdInput.value = '';
+    activeTripId = null;
+    activeTripLabel.textContent = 'None selected';
+    displayRouteTrips.querySelectorAll('.trip-button').forEach(button => button.classList.remove('active'));
     tableBody.textContent = '';
     appendNewTrailingRow();
     reindexSequences();
@@ -843,54 +848,74 @@ function resetTripEditor() {
 
 appendNewTrailingRow();
 
-btnLoadGtfs.addEventListener('click', async () => {
-    const tripId = globalTripIdInput.value.trim();
-    if (!tripId) {
-        alert('Please enter a Global Trip ID to load stop times.');
-        globalTripIdInput.focus();
+async function loadTripStopTimes(tripId, tripButton) {
+    const requestId = Symbol(tripId);
+    loadTripStopTimes.latestRequest = requestId;
+    activeTripId = tripId;
+    activeTripLabel.textContent = tripId;
+    displayRouteTrips.querySelectorAll('.trip-button').forEach(button => button.classList.toggle('active', button === tripButton));
+    displayRouteTrips.querySelectorAll('.trip-button').forEach(button => { button.disabled = true; });
+    try {
+        const stopTimes = await getStopTimesForTrip(tripId);
+        if (loadTripStopTimes.latestRequest !== requestId) return;
+
+        tableBody.textContent = '';
+
+        if (stopTimes && stopTimes.length > 0) {
+            stopTimes.forEach(row => {
+                const tr = createEditorRow();
+                tr.querySelector('.input-stop-id').value = row.stop_id;
+
+                if (row.stops) {
+                    stopDataCache[row.stop_id] = {
+                        stop_id: row.stop_id,
+                        stop_name: row.stops.stop_name,
+                        stop_lat: row.stops.stop_lat,
+                        stop_lon: row.stops.stop_lon
+                    };
+                    stopCoordinatesCache[row.stop_id] = {
+                        lat: row.stops.stop_lat,
+                        lon: row.stops.stop_lon
+                    };
+                }
+
+                tableBody.appendChild(tr);
+            });
+            console.log(`Successfully loaded ${stopTimes.length} stop times for Trip: ${tripId}`);
+        }
+
+        appendNewTrailingRow();
+        reindexSequences();
+
+        drawSequenceRoute();
+
+    } finally {
+        displayRouteTrips.querySelectorAll('.trip-button').forEach(button => { button.disabled = false; });
+    }
+}
+
+function renderTripButtons(trips) {
+    displayRouteTrips.textContent = '';
+    if (!trips || trips.length === 0) {
+        displayRouteTrips.textContent = 'None found';
         return;
     }
+    trips.forEach(trip => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'trip-button';
+        button.textContent = trip.trip_id || trip;
+        button.addEventListener('click', () => loadTripStopTimes(button.textContent, button));
+        displayRouteTrips.appendChild(button);
+    });
+}
 
-    btnLoadGtfs.disabled = true;
-    btnLoadGtfs.textContent = 'Loading...';
-
-    const stopTimes = await getStopTimesForTrip(tripId);
-
-    tableBody.textContent = '';
-
-    if (stopTimes && stopTimes.length > 0) {
-        stopTimes.forEach(row => {
-            const tr = createEditorRow();
-            tr.querySelector('.input-stop-id').value = row.stop_id;
-            
-            if (row.stops) {
-                stopCoordinatesCache[row.stop_id] = { 
-                    lat: row.stops.stop_lat, 
-                    lon: row.stops.stop_lon 
-                };
-            }
-
-            tableBody.appendChild(tr);
-        });
-        console.log(`Successfully loaded ${stopTimes.length} stop times for Trip: ${tripId}`);
-    } else {
-        alert(`No existing stop times found for Trip ID: ${tripId}. Starting with a fresh row.`);
-    }
-
-    appendNewTrailingRow();
-    reindexSequences();
-    
-    drawSequenceRoute();
-
-    btnLoadGtfs.disabled = false;
-    btnLoadGtfs.textContent = 'Load Stop Times';
-});
+btnClearTrip.addEventListener('click', resetTripEditor);
 
 btnSubmitGtfs.addEventListener('click', async () => {
-    const tripId = globalTripIdInput.value.trim();
+    const tripId = activeTripId;
     if (!tripId) {
-        alert('Please assign a Global Trip ID before saving.');
-        globalTripIdInput.focus();
+        alert('Please select a trip before saving.');
         return;
     }
 
@@ -903,7 +928,7 @@ btnSubmitGtfs.addEventListener('click', async () => {
         const stopId = row.querySelector('.input-stop-id').value.trim();
 
         if (i === rows.length - 1 && !stopId) {
-            continue; 
+            continue;
         }
 
         if (!stopId) {
@@ -971,14 +996,14 @@ map.on('click', async (e) => {
 
     const inputId = document.createElement('input');
     inputId.type = 'text';
-    inputId.placeholder = 'Generating next ID...'; 
+    inputId.placeholder = 'Generating next ID...';
     inputId.disabled = true;
     inputId.style.width = '100%';
     inputId.style.marginBottom = '6px';
-    
+
     try {
         const nextSuggestedId = await getNextStopId();
-        
+
         inputId.value = nextSuggestedId;
         inputId.disabled = false;
     } catch (err) {
@@ -1040,11 +1065,12 @@ map.on('click', async (e) => {
         const success = await createNewStop(stopId, stopName, lat, lng);
 
         if (success) {
+            stopDataCache[stopId] = { stop_id: stopId, stop_name: stopName, stop_lat: lat, stop_lon: lng };
             stopCoordinatesCache[stopId] = { lat: lat, lon: lng };
 
             const permanentMarker = L.marker([lat, lng]);
             markerMapCache[stopId] = permanentMarker;
-            
+
             const popupContainer = document.createElement('div');
             popupContainer.style.minWidth = '220px';
 
@@ -1069,7 +1095,7 @@ map.on('click', async (e) => {
 
             const editModeDiv = document.createElement('div');
             editModeDiv.style.display = 'none';
-            
+
             const labelEditName = document.createElement('label');
             labelEditName.textContent = 'Edit Stop Name:';
             labelEditName.style.fontSize = '12px';
@@ -1119,8 +1145,8 @@ map.on('click', async (e) => {
 
             const btnUpdate = document.createElement('button');
             btnUpdate.textContent = 'Update';
-            btnUpdate.style.width = '70%'; 
-            btnUpdate.style.background = '#3b82f6'; 
+            btnUpdate.style.width = '70%';
+            btnUpdate.style.background = '#3b82f6';
             btnUpdate.style.color = 'white';
             btnUpdate.style.border = 'none';
             btnUpdate.style.padding = '6px 8px';
@@ -1130,8 +1156,8 @@ map.on('click', async (e) => {
 
             const btnDeleteNew = document.createElement('button');
             btnDeleteNew.textContent = 'Delete';
-            btnDeleteNew.style.width = '30%'; 
-            btnDeleteNew.style.background = '#ef4444'; 
+            btnDeleteNew.style.width = '30%';
+            btnDeleteNew.style.background = '#ef4444';
             btnDeleteNew.style.color = 'white';
             btnDeleteNew.style.border = 'none';
             btnDeleteNew.style.padding = '6px 4px';
@@ -1156,7 +1182,7 @@ map.on('click', async (e) => {
                     viewModeDiv.style.display = 'none';
                     editModeDiv.style.display = 'block';
                     btnUpdate.textContent = 'Cancel';
-                    btnUpdate.style.background = '#6b7280'; 
+                    btnUpdate.style.background = '#6b7280';
                     inputEditName.focus();
                 } else {
                     viewModeDiv.style.display = 'block';
@@ -1205,14 +1231,14 @@ map.on('click', async (e) => {
 
                     titleNode.textContent = newName;
                     coordsDisplay.textContent = `${newLat.toFixed(5)}, ${newLon.toFixed(5)}`;
-                    
+
                     permanentMarker.setLatLng([newLat, newLon]);
 
                     viewModeDiv.style.display = 'block';
                     editModeDiv.style.display = 'none';
                     btnUpdate.textContent = 'Update';
                     btnUpdate.style.background = '#3b82f6';
-                    
+
                     permanentMarker.closePopup();
                     drawSequenceRoute();
                 } else {
@@ -1222,7 +1248,7 @@ map.on('click', async (e) => {
             });
 
             btnDeleteNew.addEventListener('click', async () => {
-                const confirmDelete = confirm(`Are you sure you want to permanently delete stop "${stopName}" (${stopId})?`);
+                const confirmDelete = await showConfirm(`Are you sure you want to permanently delete stop "${stopName}" (${stopId})?`, { title: 'Delete stop', type: 'warning', confirmText: 'Delete' });
                 if (!confirmDelete) return;
 
                 btnDeleteNew.disabled = true;
@@ -1253,7 +1279,7 @@ map.on('click', async (e) => {
                 }
 
                 inputEditCoords.focus();
-                inputEditCoords.select(); 
+                inputEditCoords.select();
             });
 
             map.closePopup();
@@ -1261,7 +1287,7 @@ map.on('click', async (e) => {
             tempMarker = null;
 
             alert(`Stop "${stopName}" saved successfully! You can now use "${stopId}" in your sequences.`);
-            
+
             drawSequenceRoute();
         } else {
             btnSave.disabled = false;
@@ -1288,17 +1314,17 @@ map.on('mousedown', (e) => {
     startLatLng = e.latlng;
 
     selectionRectangle = L.rectangle([startLatLng, startLatLng], {
-        color: "#ef4444", 
+        color: "#ef4444",
         weight: 2,
         fillColor: "#f87171",
         fillOpacity: 0.3,
-        dashArray: "5, 5"   
+        dashArray: "5, 5"
     }).addTo(map);
 });
 
 map.on('mousemove', (e) => {
     if (!selectionRectangle || !startLatLng) return;
-    
+
     selectionRectangle.setBounds([startLatLng, e.latlng]);
 });
 
@@ -1310,11 +1336,11 @@ map.on('mouseup', async () => {
     map.dragging.enable();
 
     const targetsToDelete = [];
-    
+
     for (const stopId in stopCoordinatesCache) {
         const coords = stopCoordinatesCache[stopId];
         const latLngObj = L.latLng(coords.lat, coords.lon);
-        
+
         if (bounds.contains(latLngObj)) {
             targetsToDelete.push(stopId);
         }
@@ -1330,8 +1356,8 @@ map.on('mouseup', async () => {
     }
 
     const promptMessage = `MASS DELETE ACTION:\nYou have highlighted ${targetsToDelete.length} stops inside the bounding region.\n\nAre you sure you want to permanently delete ALL of them from your Supabase instance?`;
-    
-    if (!confirm(promptMessage)) return;
+
+    if (!await showConfirm(promptMessage, { title: 'Mass delete stops', type: 'warning', confirmText: 'Delete all' })) return;
 
     const success = await deleteStopsBatch(targetsToDelete);
 
@@ -1346,13 +1372,13 @@ map.on('mouseup', async () => {
         });
 
         alert(`Successfully batch deleted ${targetsToDelete.length} stops.`);
-        drawSequenceRoute(); 
+        drawSequenceRoute();
     }
 });
 
 map.on('contextmenu', (e) => {
     const { lat, lng } = e.latlng;
-    
+
     L.popup()
         .setLatLng(e.latlng)
         .setContent(`${lat.toFixed(5)}, ${lng.toFixed(5)}`)

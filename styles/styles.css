@@ -48,7 +48,9 @@ body {
     user-select: none;
 }
 
-.load-stops-toggle input { margin-right: 6px; }
+.load-stops-toggle input {
+    margin-right: 6px;
+}
 
 .btn-clear-selection {
     background: #6b7280;
@@ -59,7 +61,18 @@ body {
     cursor: pointer;
 }
 
-.btn-clear-selection:hover { background: #4b5563; }
+.btn-clear-selection:hover {
+    background: #4b5563;
+}
+
+.trip-selection { display: flex; align-items: center; gap: 8px; margin: 1em 0; }
+.trip-selection-label { flex: 0 0 auto; font-weight: 600; }
+.trips-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; align-items: center; }
+.trip-button { padding: 6px 9px; border: 1px solid #9ca3af; border-radius: 4px; background: #fff; color: #374151; cursor: pointer; }
+.trip-button:hover { background: #f3f4f6; }
+.trip-button.active { border-color: #2563eb; background: #2563eb; color: #fff; }
+.trip-button:disabled { cursor: wait; opacity: .65; }
+.active-trip-label { color: #4b5563; font-size: 14px; }
 
 .route-search-container {
     margin-bottom: 20px;
@@ -307,14 +320,18 @@ body {
     flex-grow: 1;
 }
 
-.route-input-wrapper input { padding-right: 28px; }
+.route-input-wrapper input {
+    padding-right: 28px;
+}
 
 .clearable-input {
     position: relative;
     flex-grow: 1;
 }
 
-.clearable-input input { padding-right: 28px !important; }
+.clearable-input input {
+    padding-right: 28px !important;
+}
 
 #route-search-form .clear-input-btn,
 .clearable-input .clear-input-btn {
@@ -335,9 +352,76 @@ body {
 }
 
 #route-search-form .clear-input-btn:hover,
-.clearable-input .clear-input-btn:hover { background: #e5e7eb; color: #111827; }
+.clearable-input .clear-input-btn:hover {
+    background: #e5e7eb;
+    color: #111827;
+}
 
-[hidden] { display: none !important; }
+[hidden] {
+    display: none !important;
+}
+
+.app-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, .45);
+}
+
+.app-dialog-card {
+    width: min(92vw, 440px);
+    padding: 22px;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, .25);
+}
+
+.app-dialog-card h2 {
+    margin: 0 0 10px;
+    color: #1f2937;
+    font-size: 18px;
+}
+
+.app-dialog-card p {
+    margin: 0;
+    color: #4b5563;
+    line-height: 1.5;
+}
+
+.app-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.app-dialog-actions button {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#app-dialog-cancel {
+    background: #e5e7eb;
+    color: #374151;
+}
+
+#app-dialog-confirm {
+    background: #2563eb;
+    color: #fff;
+}
+
+#app-dialog[data-type="error"] #app-dialog-confirm {
+    background: #dc2626;
+}
+
+#app-dialog[data-type="success"] #app-dialog-confirm {
+    background: #059669;
+}
 
 .auth-screen {
     min-height: 100vh;
@@ -355,13 +439,44 @@ body {
     box-shadow: 0 10px 30px rgba(15, 23, 42, .08);
 }
 
-.auth-card h1 { margin-top: 0; }
-.auth-card label { display: block; margin: 14px 0 5px; font-weight: 600; }
-.auth-card input { width: 100%; box-sizing: border-box; padding: 9px; }
-.auth-card button { width: 100%; margin-top: 18px; padding: 10px; cursor: pointer; }
-.auth-message { min-height: 20px; color: #b42318; }
+.auth-card h1 {
+    margin-top: 0;
+}
 
-.sign-out-btn { position: absolute; top: 15px; left: 15px; z-index: 1000; padding: 8px 12px; border: 0; border-radius: 4px; cursor: pointer; }
+.auth-card label {
+    display: block;
+    margin: 14px 0 5px;
+    font-weight: 600;
+}
+
+.auth-card input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px;
+}
+
+.auth-card button {
+    width: 100%;
+    margin-top: 18px;
+    padding: 10px;
+    cursor: pointer;
+}
+
+.auth-message {
+    min-height: 20px;
+    color: #b42318;
+}
+
+.sign-out-btn {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    z-index: 1000;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+}
 
 .editor-toolbar {
     display: flex;
@@ -401,6 +516,18 @@ body {
     background: #f8fafc;
 }
 
-.bundle-panel h2 { margin: 0 0 4px; font-size: 1rem; }
-.bundle-panel p { margin: 0; color: #52606d; font-size: .875rem; }
-.bundle-panel button { white-space: nowrap; cursor: pointer; }
+.bundle-panel h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+.bundle-panel p {
+    margin: 0;
+    color: #52606d;
+    font-size: .875rem;
+}
+
+.bundle-panel button {
+    white-space: nowrap;
+    cursor: pointer;
+}

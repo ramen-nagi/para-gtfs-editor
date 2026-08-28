@@ -117,7 +117,7 @@ export async function getStopTimesForTrip(tripId) {
 
     const { data, error } = await _supabase
         .from('stop_times')
-        .select('trip_id, stop_sequence, stop_id, stops(stop_lat, stop_lon)')
+        .select('trip_id, stop_sequence, stop_id, stops(stop_name, stop_lat, stop_lon)')
         .eq('trip_id', tripId)
         .order('stop_sequence', { ascending: true });
 

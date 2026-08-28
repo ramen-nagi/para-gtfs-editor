@@ -1,104 +1,152 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="./styles/styles.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="./styles/styles.css" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
     <title>GTFS Editor for Para</title>
-</head>
+  </head>
 
-<body>
+  <body>
+    <div
+      id="app-dialog"
+      class="app-dialog-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="app-dialog-title"
+      hidden
+    >
+      <div class="app-dialog-card">
+        <h2 id="app-dialog-title">GTFS Editor</h2>
+        <p id="app-dialog-message"></p>
+        <div class="app-dialog-actions">
+          <button id="app-dialog-cancel" type="button">Cancel</button>
+          <button id="app-dialog-confirm" type="button">OK</button>
+        </div>
+      </div>
+    </div>
     <main id="auth-screen" class="auth-screen" hidden>
-        <form id="login-form" class="auth-card">
-            <h1>GTFS Editor</h1>
-            <p>Sign in with an administrator account to continue.</p>
-            <label for="login-email">Email</label>
-            <input id="login-email" type="email" autocomplete="email" required>
-            <label for="login-password">Password</label>
-            <input id="login-password" type="password" autocomplete="current-password" required>
-            <button type="submit" id="login-button">Sign in</button>
-            <p id="auth-message" class="auth-message" role="alert"></p>
-        </form>
+      <form id="login-form" class="auth-card">
+        <h1>GTFS Editor</h1>
+        <p>Sign in with an administrator account to continue.</p>
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" autocomplete="email" required />
+        <label for="login-password">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          autocomplete="current-password"
+          required
+        />
+        <button type="submit" id="login-button">Sign in</button>
+        <p id="auth-message" class="auth-message" role="alert"></p>
+      </form>
     </main>
     <div class="workstation" hidden>
-
-        <div class="left-column">
-            <div class="editor-toolbar">
-                <h1>GTFS Editor</h1>
-                <button id="sign-out-btn" class="sign-out-btn" type="button">Sign out</button>
+      <div class="left-column">
+        <div class="editor-toolbar">
+          <h1>GTFS Editor</h1>
+          <button id="sign-out-btn" class="sign-out-btn" type="button">
+            Sign out
+          </button>
+        </div>
+        <section class="bundle-panel" aria-labelledby="bundle-title">
+          <div>
+            <h2 id="bundle-title">GTFS bundle</h2>
+            <p id="bundle-status">
+              Build a compressed SQLite bundle for the Flutter app.
+            </p>
+          </div>
+          <button id="build-bundle-btn" type="button">Build GTFS Bundle</button>
+        </section>
+        <div class="route-search-container">
+          <form id="route-search-form">
+            <label for="route-input">Route:</label>
+            <div class="route-input-wrapper">
+              <input
+                type="text"
+                id="route-input"
+                autocomplete="off"
+                placeholder="Search routes..."
+              />
             </div>
-            <section class="bundle-panel" aria-labelledby="bundle-title">
-                <div>
-                    <h2 id="bundle-title">GTFS bundle</h2>
-                    <p id="bundle-status">Build a compressed SQLite bundle for the Flutter app.</p>
-                </div>
-                <button id="build-bundle-btn" type="button">Build GTFS Bundle</button>
-            </section>
-            <div class="route-search-container">
-                <form id="route-search-form">
-                    <label for="route-input">Route:</label>
-                    <div class="route-input-wrapper">
-                        <input type="text" id="route-input" autocomplete="off" placeholder="Search routes...">
-                    </div>
-                    <button type="submit">Search</button>
-                    <div id="route-dropdown" class="search-dropdown"></div>
-                </form>
-                <div class="route-display-meta">
-                    <p>Route Name: <span id="display-route-name">None selected</span></p>
-                    <p>Route ID: <span id="display-route-id">None selected</span></p>
-                    <p>Trip(s): <span id="display-route-trips" class="trips-list">None found</span></p>
-                    <button id="btn-create-route" type="button">Create Route</button>
-                </div>
+            <button type="submit">Search</button>
+            <div id="route-dropdown" class="search-dropdown"></div>
+          </form>
+          <div class="route-display-meta">
+            <p>
+              Route Name: <span id="display-route-name">None selected</span>
+            </p>
+            <p>Route ID: <span id="display-route-id">None selected</span></p>
+            <div class="trip-selection">
+              <span class="trip-selection-label">Trips:</span>
+              <div id="display-route-trips" class="trips-list">None found</div>
             </div>
-
-            <div id="gtfs-editor-container" class="gtfs-editor">
-                <h3>GTFS Stop Times Editor</h3>
-
-                <div class="editor-header">
-                    <div class="trip-id-input-group">
-                        <label for="editor-trip-id">Global Trip ID:</label>
-                        <input type="text" id="editor-trip-id" placeholder="e.g. TRIP_101">
-                    </div>
-                    <div class="editor-actions-group">
-                        <button id="btn-load-gtfs" class="btn-load-sequence">Load Stop Times</button>
-                        <button id="btn-submit-gtfs" class="btn-save-sequence">Save Stop Sequence</button>
-                    </div>
-                </div>
-
-                <table id="stop-sequence-table" class="editor-table">
-                    <thead>
-                        <tr>
-                            <th class="width-seq col-center">Sequence</th>
-                            <th>Stop ID</th>
-                            <th class="width-actions col-center">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                    </tbody>
-                </table>
-            </div>
+            <button id="btn-create-route" type="button">Create Route</button>
+          </div>
         </div>
 
-        <div class="right-column">
-            <div id="map"></div>
-            <label class="load-stops-toggle">
-                <input type="checkbox" id="load-stops-toggle">
-                <span>Show nearby stops</span>
-            </label>
-        </div>
+        <div id="gtfs-editor-container" class="gtfs-editor">
+          <h3>GTFS Stop Times Editor</h3>
 
+          <div class="editor-header">
+            <div class="trip-id-input-group">
+              <span class="active-trip-label"
+                >Active trip:
+                <strong id="active-trip-id">None selected</strong></span
+              >
+            </div>
+            <div class="editor-actions-group">
+              <button id="btn-submit-gtfs" class="btn-save-sequence">
+                Save Stop Sequence
+              </button>
+              <button
+                id="btn-clear-trip"
+                class="btn-clear-selection"
+                type="button"
+              >
+                Clear Trip
+              </button>
+            </div>
+          </div>
+
+          <table id="stop-sequence-table" class="editor-table">
+            <thead>
+              <tr>
+                <th class="width-seq col-center">Sequence</th>
+                <th>Stop ID</th>
+                <th class="width-actions col-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="right-column">
+        <div id="map"></div>
+        <label class="load-stops-toggle">
+          <input type="checkbox" id="load-stops-toggle" />
+          <span>Show nearby stops</span>
+        </label>
+      </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="module" src="./JavaScript/dialog.js"></script>
     <script type="module" src="./JavaScript/supabaseClient.js"></script>
     <script type="module" src="./JavaScript/auth.js"></script>
     <script type="module" src="./JavaScript/bundleBuilder.js"></script>
     <script type="module" src="./JavaScript/leaflet.js"></script>
-</body>
-
+  </body>
 </html>

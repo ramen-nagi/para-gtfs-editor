@@ -3,6 +3,7 @@
 .env.local
 .env.production
 .env.*.local
+node_modules/
 
 # Editor-specific env files
 .env.development.local
