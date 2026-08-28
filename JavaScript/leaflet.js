@@ -123,6 +123,23 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
         inputEditCoords.style.marginBottom = '10px';
         inputEditCoords.style.padding = '4px';
         inputEditCoords.placeholder = 'e.g. 14.588, 121.044';
+        let originalCoordinates = null;
+        marker.on('dragend', async () => {
+            const position = marker.getLatLng();
+            inputEditCoords.value = `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}`;
+            const previous = { lat: stop.stop_lat, lon: stop.stop_lon };
+            const success = await updateStop(stop.stop_id, stop.stop_name, position.lat, position.lng);
+            if (success) {
+                stop.stop_lat = position.lat;
+                stop.stop_lon = position.lng;
+                stopCoordinatesCache[stop.stop_id] = { lat: position.lat, lon: position.lng };
+                coordsDisplay.textContent = `${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`;
+                drawSequenceRoute();
+            } else {
+                marker.setLatLng([previous.lat, previous.lon]);
+                inputEditCoords.value = `${previous.lat}, ${previous.lon}`;
+            }
+        });
 
         const btnSaveUpdate = document.createElement('button');
         btnSaveUpdate.textContent = 'Save Changes';
@@ -184,12 +201,17 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
         btnUpdate.addEventListener('click', () => {
             if (editModeDiv.style.display === 'none') {
+                const position = marker.getLatLng();
+                originalCoordinates = { lat: position.lat, lon: position.lng };
+                marker.dragging.enable();
                 viewModeDiv.style.display = 'none';
                 editModeDiv.style.display = 'block';
                 btnUpdate.textContent = 'Cancel';
                 btnUpdate.style.background = '#6b7280';
                 inputEditName.focus();
             } else {
+                marker.dragging.disable();
+                marker.setLatLng([originalCoordinates.lat, originalCoordinates.lon]);
                 viewModeDiv.style.display = 'block';
                 editModeDiv.style.display = 'none';
                 btnUpdate.textContent = 'Update';
@@ -237,6 +259,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
                 coordsDisplay.textContent = `${newLat.toFixed(5)}, ${newLon.toFixed(5)}`;
 
                 marker.setLatLng([newLat, newLon]);
+                marker.dragging.disable();
 
                 viewModeDiv.style.display = 'block';
                 editModeDiv.style.display = 'none';
@@ -1174,17 +1197,40 @@ map.on('click', async (e) => {
             popupContainer.appendChild(buttonGroup);
 
             permanentMarker.bindPopup(popupContainer);
+            let originalPermanentCoordinates = null;
+            permanentMarker.on('dragend', async () => {
+                const position = permanentMarker.getLatLng();
+                inputEditCoords.value = `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}`;
+                const previous = { lat: stopDataCache[stopId].stop_lat, lon: stopDataCache[stopId].stop_lon };
+                const success = await updateStop(stopId, stopName, position.lat, position.lng);
+                if (success) {
+                    stopDataCache[stopId].stop_lat = position.lat;
+                    stopDataCache[stopId].stop_lon = position.lng;
+                    stopCoordinatesCache[stopId] = { lat: position.lat, lon: position.lng };
+                    coordsDisplay.textContent = `${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`;
+                    drawSequenceRoute();
+                } else {
+                    permanentMarker.setLatLng([previous.lat, previous.lon]);
+                    inputEditCoords.value = `${previous.lat}, ${previous.lon}`;
+                }
+            });
             permanentMarker.on('click', () => addStopToSequence(stopId));
             stopsLayer.addLayer(permanentMarker);
 
             btnUpdate.addEventListener('click', () => {
                 if (editModeDiv.style.display === 'none') {
+                    const position = permanentMarker.getLatLng();
+                    originalPermanentCoordinates = { lat: position.lat, lon: position.lng };
+                    permanentMarker.dragging.enable();
                     viewModeDiv.style.display = 'none';
                     editModeDiv.style.display = 'block';
                     btnUpdate.textContent = 'Cancel';
                     btnUpdate.style.background = '#6b7280';
                     inputEditName.focus();
                 } else {
+                    permanentMarker.dragging.disable();
+                    permanentMarker.setLatLng([originalPermanentCoordinates.lat, originalPermanentCoordinates.lon]);
+                    inputEditCoords.value = `${originalPermanentCoordinates.lat}, ${originalPermanentCoordinates.lon}`;
                     viewModeDiv.style.display = 'block';
                     editModeDiv.style.display = 'none';
                     btnUpdate.textContent = 'Update';
@@ -1233,6 +1279,7 @@ map.on('click', async (e) => {
                     coordsDisplay.textContent = `${newLat.toFixed(5)}, ${newLon.toFixed(5)}`;
 
                     permanentMarker.setLatLng([newLat, newLon]);
+                    permanentMarker.dragging.disable();
 
                     viewModeDiv.style.display = 'block';
                     editModeDiv.style.display = 'none';

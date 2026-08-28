@@ -40,6 +40,23 @@ export function createStopPopup(stop, marker, sequenceNumber, { onUpdated, onDel
     save.style.padding = '4px';
     save.style.cursor = 'pointer';
     edit.append('Edit Stop Name:', nameInput, document.createElement('br'), 'Coordinates (Lat, Lon):', coordinatesInput, save);
+    let originalCoordinates = null;
+
+    marker.on('dragend', async () => {
+        const position = marker.getLatLng();
+        coordinatesInput.value = `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}`;
+        const previous = { lat: Number(stop.stop_lat), lon: Number(stop.stop_lon) };
+        const success = await updateStop(stop.stop_id, stop.stop_name, position.lat, position.lng);
+        if (success) {
+            stop.stop_lat = position.lat;
+            stop.stop_lon = position.lng;
+            coordinates.textContent = `${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`;
+            onUpdated?.(stop);
+        } else {
+            marker.setLatLng([previous.lat, previous.lon]);
+            coordinatesInput.value = `${previous.lat}, ${previous.lon}`;
+        }
+    });
 
     const actions = document.createElement('div');
     actions.style.display = 'flex';
@@ -56,6 +73,14 @@ export function createStopPopup(stop, marker, sequenceNumber, { onUpdated, onDel
 
     update.addEventListener('click', () => {
         const editing = edit.style.display !== 'none';
+        if (!editing) {
+            originalCoordinates = { lat: Number(stop.stop_lat), lon: Number(stop.stop_lon) };
+            marker.dragging.enable();
+        } else {
+            marker.dragging.disable();
+            marker.setLatLng([originalCoordinates.lat, originalCoordinates.lon]);
+            coordinatesInput.value = `${originalCoordinates.lat}, ${originalCoordinates.lon}`;
+        }
         edit.style.display = editing ? 'none' : 'block';
         view.style.display = editing ? 'block' : 'none';
         update.textContent = editing ? 'Update' : 'Cancel';
@@ -72,6 +97,7 @@ export function createStopPopup(stop, marker, sequenceNumber, { onUpdated, onDel
             name.textContent = newName;
             coordinates.textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
             marker.setLatLng([lat, lon]);
+            marker.dragging.disable();
             marker.closePopup();
             onUpdated?.(stop);
         }
