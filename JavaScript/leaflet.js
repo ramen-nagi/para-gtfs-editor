@@ -13,6 +13,8 @@ import {
     deleteStopsBatch,
     generateRouteId,
     generateTwoTripIds,
+    generateNextTripId,
+    createTripForRoute,
     createNewRoute
 } from './supabaseClient.js';
 import { createMapController } from './mapController.js';
@@ -40,6 +42,7 @@ const stopCoordinatesCache = mapController.coordinatesCache;
 const stopDataCache = {};
 let activePolyline = null;
 let currentSelectedRouteId = null;
+let currentRouteTrips = [];
 
 let minLatLng = {};
 let maxLatLng = {};
@@ -397,6 +400,7 @@ const displayRouteTrips = document.getElementById('display-route-trips');
 const activeTripLabel = document.getElementById('active-trip-id');
 const btnClearRoute = makeClearableInput(routeInput, () => {
     currentSelectedRouteId = null;
+    currentRouteTrips = [];
     displayRouteName.textContent = 'None selected';
     displayRouteId.textContent = 'None selected';
     displayRouteTrips.textContent = 'None found';
@@ -563,7 +567,8 @@ btnCreateRoute.addEventListener('click', async () => {
             displayRouteName.textContent = routeLongName;
             displayRouteId.textContent = routeId;
             resetTripEditor();
-            renderTripButtons(generatedTripsArray);
+            currentRouteTrips = generatedTripsArray.map(trip_id => ({ trip_id }));
+            renderTripButtons(currentRouteTrips);
             currentSelectedRouteId = routeId;
 
             routeFormContainer.remove();
@@ -647,7 +652,8 @@ routeForm.addEventListener('submit', async (e) => {
             resetTripEditor();
             displayRouteTrips.textContent = 'Loading trips...';
             const associatedTrips = await getTripsByRoute(route.route_id);
-            renderTripButtons(associatedTrips);
+            currentRouteTrips = associatedTrips || [];
+            renderTripButtons(currentRouteTrips);
         });
 
         dropdownContainer.appendChild(item);
@@ -919,18 +925,46 @@ async function loadTripStopTimes(tripId, tripButton) {
 
 function renderTripButtons(trips) {
     displayRouteTrips.textContent = '';
-    if (!trips || trips.length === 0) {
-        displayRouteTrips.textContent = 'None found';
-        return;
-    }
-    trips.forEach(trip => {
+    (trips || []).forEach(trip => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'trip-button';
         button.textContent = trip.trip_id || trip;
+        button.classList.toggle('active', button.textContent === activeTripId);
         button.addEventListener('click', () => loadTripStopTimes(button.textContent, button));
         displayRouteTrips.appendChild(button);
     });
+    if (currentSelectedRouteId) {
+        const addButton = document.createElement('button');
+        addButton.type = 'button';
+        addButton.className = 'add-trip-button';
+        addButton.textContent = '+';
+        addButton.title = 'Create a new trip for this route';
+        addButton.setAttribute('aria-label', 'Create a new trip for this route');
+        addButton.addEventListener('click', createTripForSelectedRoute);
+        displayRouteTrips.appendChild(addButton);
+    } else if (!trips || trips.length === 0) {
+        displayRouteTrips.textContent = 'None found';
+    }
+}
+
+async function createTripForSelectedRoute() {
+    if (!currentSelectedRouteId) return;
+    const addButton = displayRouteTrips.querySelector('.add-trip-button');
+    if (addButton) {
+        addButton.disabled = true;
+        addButton.textContent = '…';
+    }
+    try {
+        const tripId = await generateNextTripId();
+        if (await createTripForRoute(currentSelectedRouteId, tripId)) {
+            currentRouteTrips = [...currentRouteTrips, { trip_id: tripId }];
+            renderTripButtons(currentRouteTrips);
+        }
+    } catch (error) {
+        console.error('Failed to generate trip ID:', error);
+        alert(`Unable to create trip: ${error.message}`);
+    }
 }
 
 btnClearTrip.addEventListener('click', resetTripEditor);

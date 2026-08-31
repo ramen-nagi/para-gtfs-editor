@@ -328,6 +328,36 @@ export async function generateTwoTripIds() {
     }
 }
 
+export async function generateNextTripId() {
+    let highest = 0;
+    const pageSize = 1000;
+    for (let start = 0; ; start += pageSize) {
+        const { data, error } = await _supabase
+            .from('trips')
+            .select('trip_id')
+            .range(start, start + pageSize - 1);
+        if (error) throw error;
+        (data || []).forEach(row => {
+            const value = Number.parseInt(String(row.trip_id).trim(), 10);
+            if (Number.isSafeInteger(value)) highest = Math.max(highest, value);
+        });
+        if (!data || data.length < pageSize) break;
+    }
+    return String(highest + 1);
+}
+
+export async function createTripForRoute(routeId, tripId) {
+    const { error } = await _supabase
+        .from('trips')
+        .insert([{ route_id: routeId, trip_id: tripId }]);
+    if (error) {
+        console.error('Failed to create trip:', error.message);
+        alert(`Error creating trip: ${error.message}`);
+        return false;
+    }
+    return true;
+}
+
 export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
     try {
         let routeType;

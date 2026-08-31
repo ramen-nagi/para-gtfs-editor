@@ -72,6 +72,9 @@ body {
 .trip-button:hover { background: #f3f4f6; }
 .trip-button.active { border-color: #2563eb; background: #2563eb; color: #fff; }
 .trip-button:disabled { cursor: wait; opacity: .65; }
+.add-trip-button { width: 28px; height: 28px; padding: 0; border: 1px dashed #2563eb; border-radius: 4px; background: #eff6ff; color: #2563eb; font-size: 20px; line-height: 20px; cursor: pointer; }
+.add-trip-button:hover { background: #dbeafe; }
+.add-trip-button:disabled { cursor: wait; opacity: .65; }
 .active-trip-label { color: #4b5563; font-size: 14px; }
 
 .route-search-container {
