@@ -1,5 +1,5 @@
-import { stopSequence } from './validation.js';
+import { stopSequence } from "./validation.js";
 
 export function validateTripStopIds(ids) {
-    return stopSequence(ids);
+  return stopSequence(ids);
 }
