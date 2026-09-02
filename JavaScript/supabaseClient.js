@@ -20,25 +20,19 @@ export async function isAdmin(userId) {
 
 export async function getValidStops(minLatLng, maxLatLng) {
     if (!minLatLng.lat || !maxLatLng.lat) return;
-    const allStops = [];
-    const pageSize = 1000;
-    for (let start = 0; ; start += pageSize) {
-        const { data, error } = await _supabase
-            .from('stops')
-            .select('*')
-            .gte('stop_lat', minLatLng.lat)
-            .lte('stop_lat', maxLatLng.lat)
-            .gte('stop_lon', minLatLng.lng)
-            .lte('stop_lon', maxLatLng.lng)
-            .range(start, start + pageSize - 1);
-        if (error) {
-            console.error('Error fetching data:', error.message);
-            return;
-        }
-        allStops.push(...(data || []));
-        if (!data || data.length < pageSize) break;
+    const { data, error } = await _supabase
+        .from('stops')
+        .select('*')
+        .gte('stop_lat', minLatLng.lat)
+        .lte('stop_lat', maxLatLng.lat)
+        .gte('stop_lon', minLatLng.lng)
+        .lte('stop_lon', maxLatLng.lng)
+        .limit(1000);
+    if (error) {
+        console.error('Error fetching data:', error.message);
+        return;
     }
-    return allStops;
+    return data || [];
 }
 
 export async function deleteRoute(routeId) {
@@ -370,6 +364,8 @@ export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
             routeType = 4;
         } else if (routeId.includes('UVE')) {
             routeType = 5;
+        } else if (routeId.includes('PUMJ')) {
+            routeType = 7;
         } else {
             routeType = 3;
         }

@@ -68,8 +68,9 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
     const center = map.getCenter();
     stopsData.sort((a, b) => {
-        const distance = stop => Math.pow(stop.stop_lat - center.lat, 2) + Math.pow(stop.stop_lon - center.lng, 2);
-        return distance(a) - distance(b);
+        const distanceFromCenter = stop =>
+            Math.pow(stop.stop_lat - center.lat, 2) + Math.pow(stop.stop_lon - center.lng, 2);
+        return distanceFromCenter(a) - distanceFromCenter(b);
     }).slice(0, 10).forEach(stop => {
         stopCoordinatesCache[stop.stop_id] = { lat: stop.stop_lat, lon: stop.stop_lon };
         stopDataCache[stop.stop_id] = stop;
@@ -357,7 +358,7 @@ function drawSequenceRoute() {
                 const latLng = [coords.lat, coords.lon];
                 latLngs.push(latLng);
 
-                const seqMarker = L.marker(latLng);
+                const seqMarker = L.marker(latLng, { draggable: true });
 
                 const stop = stopDataCache[stopId] || { stop_id: stopId, stop_name: 'Unknown stop', stop_lat: coords.lat, stop_lon: coords.lon };
                 seqMarker.bindPopup(createStopPopup(stop, seqMarker, sequenceNum, {
@@ -410,7 +411,7 @@ const btnClearRoute = makeClearableInput(routeInput, () => {
 
 const btnCreateRoute = document.getElementById('btn-create-route');
 const btnClearTrip = document.getElementById('btn-clear-trip');
-const vehicleOptions = ['PUJ', 'PUB', 'UVE', 'TODA'];
+const vehicleOptions = ['PUJ', 'PUB', 'UVE', 'TODA', 'PUMJ'];
 
 let isFormOpen = false;
 let routeFormContainer = null;
@@ -728,9 +729,10 @@ btnDeleteRoute.addEventListener('click', async () => {
     btnDeleteRoute.disabled = true;
     btnDeleteRoute.textContent = 'Cascading Deletions...';
 
-    const isDeleted = await deleteRoute(currentSelectedRouteId);
+    try {
+        const isDeleted = await deleteRoute(currentSelectedRouteId);
+        if (!isDeleted) return;
 
-    if (isDeleted) {
         alert(`Route "${routeName}" and all dependencies successfully removed.`);
 
         routeInput.value = '';
@@ -744,7 +746,7 @@ btnDeleteRoute.addEventListener('click', async () => {
         appendNewTrailingRow();
         reindexSequences();
         drawSequenceRoute();
-    } else {
+    } finally {
         btnDeleteRoute.disabled = false;
         btnDeleteRoute.textContent = 'Delete Route';
     }
