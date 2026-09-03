@@ -136,10 +136,29 @@
 
       <div class="right-column">
         <div id="map"></div>
-        <label class="load-stops-toggle">
-          <input type="checkbox" id="load-stops-toggle" />
-          <span>Show nearby stops</span>
-        </label>
+        <div class="map-toggles">
+          <label class="load-stops-toggle map-toggle">
+            <input type="checkbox" id="load-stops-toggle" />
+            <span>Show nearby stops</span>
+          </label>
+          <div class="map-toggle radius-toggle">
+            <label for="stop-radius-toggle">
+              <input type="checkbox" id="stop-radius-toggle" />
+              <span>Show radius</span>
+            </label>
+            <span class="radius-input-group">
+              <input
+                type="text"
+                id="stop-radius-input"
+                value="400"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                aria-label="Stop radius in meters"
+              />
+              <span>m</span>
+            </span>
+          </div>
+        </div>
       </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

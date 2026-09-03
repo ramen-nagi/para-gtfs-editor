@@ -33,11 +33,18 @@ body {
   z-index: 1;
 }
 
-.load-stops-toggle {
+.map-toggles {
   position: absolute;
   top: 15px;
   right: 15px;
   z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.map-toggle {
   padding: 8px 16px;
   background: #3b82f6;
   color: white;
@@ -48,8 +55,34 @@ body {
   user-select: none;
 }
 
-.load-stops-toggle input {
+.map-toggle input[type="checkbox"] {
   margin-right: 6px;
+}
+
+.radius-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.radius-toggle label {
+  cursor: pointer;
+}
+
+.radius-input-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#stop-radius-input {
+  width: 34px;
+  margin: 0;
+  padding: 3px 5px;
+  border: 1px solid #bfdbfe;
+  border-radius: 3px;
+  cursor: text;
 }
 
 .btn-clear-selection {

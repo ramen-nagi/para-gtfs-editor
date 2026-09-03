@@ -35,11 +35,14 @@ window.addEventListener("gtfs-editor-visible", () => {
 const markerMapCache = mapController.markerCache;
 
 const stopsLayer = mapController.stopsLayer;
+const stopRadiusLayer = mapController.stopRadiusLayer;
 const routeLineLayer = mapController.routeLineLayer;
 const activeTripStopsLayer = mapController.activeTripStopsLayer;
 
 const stopCoordinatesCache = mapController.coordinatesCache;
 const stopDataCache = {};
+const stopRadiusCache = {};
+const DEFAULT_STOP_RADIUS_METERS = 400;
 let activePolyline = null;
 let currentSelectedRouteId = null;
 let currentRouteTrips = [];
@@ -62,6 +65,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
   const stopsData = await getValidStops(minLatLng, maxLatLng);
   if (requestId !== loadStopsRequest || !loadStopsToggle.checked) return;
   stopsLayer.clearLayers();
+  clearStopRadii();
   for (let key in markerMapCache) delete markerMapCache[key];
 
   if (!stopsData) return;
@@ -83,7 +87,6 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
       stopDataCache[stop.stop_id] = stop;
 
       const marker = L.marker([stop.stop_lat, stop.stop_lon]);
-      markerMapCache[stop.stop_id] = marker;
 
       const popupContainer = document.createElement("div");
       popupContainer.className = "stop-marker-popup";
@@ -216,7 +219,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
       popupContainer.appendChild(buttonGroup);
 
       marker.bindPopup(popupContainer, { minWidth: 220, maxWidth: 280 });
-      stopsLayer.addLayer(marker);
+      registerStopMarker(stop.stop_id, marker);
 
       marker.on("click", () => addStopToSequence(stop.stop_id));
 
@@ -312,6 +315,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 
         if (isDeleted) {
           stopsLayer.removeLayer(marker);
+          removeStopRadius(stop.stop_id);
           delete markerMapCache[stop.stop_id];
           if (stopCoordinatesCache[stop.stop_id]) {
             delete stopCoordinatesCache[stop.stop_id];
@@ -342,8 +346,56 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
 }
 
 const loadStopsToggle = document.getElementById("load-stops-toggle");
+const stopRadiusToggle = document.getElementById("stop-radius-toggle");
+const stopRadiusInput = document.getElementById("stop-radius-input");
+let stopRadiusMeters = DEFAULT_STOP_RADIUS_METERS;
 let loadStopsTimer = null;
 let loadStopsRequest = 0;
+
+function clearStopRadii() {
+  stopRadiusLayer.clearLayers();
+  Object.keys(stopRadiusCache).forEach((key) => delete stopRadiusCache[key]);
+}
+
+function removeStopRadius(stopId) {
+  const circle = stopRadiusCache[stopId];
+  if (!circle) return;
+  stopRadiusLayer.removeLayer(circle);
+  delete stopRadiusCache[stopId];
+}
+
+function syncStopRadius(stopId, marker) {
+  if (!stopRadiusToggle.checked) return;
+
+  const position = marker.getLatLng();
+  const existingCircle = stopRadiusCache[stopId];
+  if (existingCircle) {
+    existingCircle.setLatLng(position);
+    return;
+  }
+
+  const circle = L.circle(position, {
+    radius: stopRadiusMeters,
+    color: "#2563eb",
+    weight: 2,
+    opacity: 0.75,
+    fill: false,
+    interactive: false,
+  });
+  stopRadiusCache[stopId] = circle;
+  stopRadiusLayer.addLayer(circle);
+}
+
+function trackStopRadius(stopId, marker) {
+  marker.on("move", () => syncStopRadius(stopId, marker));
+  syncStopRadius(stopId, marker);
+}
+
+function registerStopMarker(stopId, marker) {
+  markerMapCache[stopId] = marker;
+  stopsLayer.addLayer(marker);
+  trackStopRadius(stopId, marker);
+}
 
 function refreshStopsForBounds() {
   if (!loadStopsToggle.checked) return;
@@ -358,8 +410,45 @@ loadStopsToggle.addEventListener("change", () => {
   if (loadStopsToggle.checked) refreshStopsForBounds();
   else {
     stopsLayer.clearLayers();
+    clearStopRadii();
     Object.keys(markerMapCache).forEach((key) => delete markerMapCache[key]);
   }
+});
+
+stopRadiusToggle.addEventListener("change", () => {
+  if (!stopRadiusToggle.checked) {
+    clearStopRadii();
+    return;
+  }
+
+  Object.entries(markerMapCache).forEach(([stopId, marker]) => {
+    syncStopRadius(stopId, marker);
+  });
+});
+
+stopRadiusInput.addEventListener("input", () => {
+  if (!/^\d*$/.test(stopRadiusInput.value)) {
+    stopRadiusInput.value = String(stopRadiusMeters);
+    return;
+  }
+
+  if (!stopRadiusInput.value) return;
+  const nextRadius = Number(stopRadiusInput.value);
+  if (!Number.isInteger(nextRadius) || nextRadius <= 0) return;
+
+  stopRadiusMeters = nextRadius;
+  Object.values(stopRadiusCache).forEach((circle) => {
+    circle.setRadius(stopRadiusMeters);
+  });
+});
+
+stopRadiusInput.addEventListener("change", () => {
+  const nextRadius = Number(stopRadiusInput.value);
+  if (Number.isInteger(nextRadius) && nextRadius > 0) {
+    stopRadiusInput.value = String(nextRadius);
+    return;
+  }
+  stopRadiusInput.value = String(stopRadiusMeters);
 });
 map.on("moveend", refreshStopsForBounds);
 
@@ -1212,7 +1301,6 @@ map.on("click", async (e) => {
       stopCoordinatesCache[stopId] = { lat: lat, lon: lng };
 
       const permanentMarker = L.marker([lat, lng]);
-      markerMapCache[stopId] = permanentMarker;
 
       const popupContainer = document.createElement("div");
       popupContainer.className = "stop-marker-popup";
@@ -1351,7 +1439,7 @@ map.on("click", async (e) => {
         }
       });
       permanentMarker.on("click", () => addStopToSequence(stopId));
-      stopsLayer.addLayer(permanentMarker);
+      registerStopMarker(stopId, permanentMarker);
 
       btnUpdate.addEventListener("click", () => {
         if (editModeDiv.style.display === "none") {
@@ -1451,6 +1539,7 @@ map.on("click", async (e) => {
 
         if (isDeleted) {
           stopsLayer.removeLayer(permanentMarker);
+          removeStopRadius(stopId);
           delete markerMapCache[stopId];
           if (stopCoordinatesCache[stopId]) {
             delete stopCoordinatesCache[stopId];
@@ -1568,6 +1657,7 @@ map.on("mouseup", async () => {
       const markerRef = markerMapCache[stopId];
       if (markerRef) {
         stopsLayer.removeLayer(markerRef);
+        removeStopRadius(stopId);
         delete markerMapCache[stopId];
       }
       delete stopCoordinatesCache[stopId];
