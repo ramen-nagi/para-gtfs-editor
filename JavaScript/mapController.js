@@ -64,6 +64,7 @@ export function createMapController(containerId) {
   }).addTo(map);
   const stopsLayer = L.layerGroup().addTo(map);
   const stopRadiusLayer = L.layerGroup().addTo(map);
+  const allRoutesLayer = L.layerGroup().addTo(map);
   const routeLineLayer = L.layerGroup().addTo(map);
   const activeTripStopsLayer = L.layerGroup().addTo(map);
   const coordinatesCache = {};
@@ -73,6 +74,7 @@ export function createMapController(containerId) {
     map,
     stopsLayer,
     stopRadiusLayer,
+    allRoutesLayer,
     routeLineLayer,
     activeTripStopsLayer,
     coordinatesCache,

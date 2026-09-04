@@ -84,7 +84,7 @@ export async function searchRoutes(userInput) {
     query = query.ilike("route_long_name", `%${word}%`);
   });
 
-  const { data, error } = await query.limit(5);
+  const { data, error } = await query.limit(10);
 
   if (error) {
     console.error("Error querying routes:", error.message);
@@ -106,6 +106,87 @@ export async function getTripsByRoute(routeId) {
     return [];
   }
   return data;
+}
+
+const OVERVIEW_PAGE_SIZE = 1000;
+const OVERVIEW_TRIP_BATCH_SIZE = 50;
+
+async function getAllRows(table, columns, orderColumns) {
+  const rows = [];
+
+  for (let start = 0; ; start += OVERVIEW_PAGE_SIZE) {
+    let query = _supabase
+      .from(table)
+      .select(columns)
+      .range(start, start + OVERVIEW_PAGE_SIZE - 1);
+    orderColumns.forEach((column) => {
+      query = query.order(column, { ascending: true });
+    });
+    const { data, error } = await query;
+
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < OVERVIEW_PAGE_SIZE) break;
+  }
+
+  return rows;
+}
+
+export async function getRepresentativeTripsForAllRoutes() {
+  const [routes, trips] = await Promise.all([
+    getAllRows("routes", "route_id, route_long_name", ["route_id"]),
+    getAllRows("trips", "route_id, trip_id", ["route_id", "trip_id"]),
+  ]);
+  const representativeByRoute = new Map();
+
+  trips.forEach((trip) => {
+    if (!representativeByRoute.has(trip.route_id)) {
+      representativeByRoute.set(trip.route_id, trip.trip_id);
+    }
+  });
+
+  return routes.map((route) => ({
+    ...route,
+    trip_id: representativeByRoute.get(route.route_id) || null,
+  }));
+}
+
+export async function getStopTimesForTripsWithinBounds(tripIds, bounds) {
+  if (!tripIds?.length || !bounds) return [];
+
+  const rows = [];
+  for (
+    let batchStart = 0;
+    batchStart < tripIds.length;
+    batchStart += OVERVIEW_TRIP_BATCH_SIZE
+  ) {
+    const tripBatch = tripIds.slice(
+      batchStart,
+      batchStart + OVERVIEW_TRIP_BATCH_SIZE,
+    );
+
+    for (let pageStart = 0; ; pageStart += OVERVIEW_PAGE_SIZE) {
+      const { data, error } = await _supabase
+        .from("stop_times")
+        .select(
+          "trip_id, stop_sequence, stop_id, stops!inner(stop_name, stop_lat, stop_lon)",
+        )
+        .in("trip_id", tripBatch)
+        .gte("stops.stop_lat", bounds.south)
+        .lte("stops.stop_lat", bounds.north)
+        .gte("stops.stop_lon", bounds.west)
+        .lte("stops.stop_lon", bounds.east)
+        .order("trip_id", { ascending: true })
+        .order("stop_sequence", { ascending: true })
+        .range(pageStart, pageStart + OVERVIEW_PAGE_SIZE - 1);
+
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < OVERVIEW_PAGE_SIZE) break;
+    }
+  }
+
+  return rows;
 }
 
 export async function getStopTimesForTrip(tripId) {
@@ -275,55 +356,48 @@ export async function getNextStopId() {
 }
 
 export async function generateRouteId(vehiclePrefix) {
-  const { data, error } = await _supabase
-    .from("routes")
-    .select("route_id")
-    .ilike("route_id", `%${vehiclePrefix}%`)
-    .order("route_id", { ascending: false })
-    .limit(1);
+  const routeIdPrefix = `LTFRB_${vehiclePrefix}`;
+  let highestRouteNumber = 0;
+  const pageSize = 1000;
 
-  if (error) {
-    alert(error.message || error);
-    return null;
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await _supabase
+      .from("routes")
+      .select("route_id")
+      .ilike("route_id", `${routeIdPrefix}%`)
+      .order("route_id", { ascending: true })
+      .range(start, start + pageSize - 1);
+
+    if (error) {
+      alert(error.message || error);
+      return null;
+    }
+
+    (data || []).forEach((row) => {
+      const routeId = String(row.route_id || "");
+      const suffix = routeId.slice(routeIdPrefix.length);
+      if (
+        routeId.toUpperCase().startsWith(routeIdPrefix.toUpperCase()) &&
+        /^\d+$/.test(suffix)
+      ) {
+        highestRouteNumber = Math.max(
+          highestRouteNumber,
+          Number.parseInt(suffix, 10),
+        );
+      }
+    });
+
+    if (!data || data.length < pageSize) break;
   }
 
-  let numberAsInt = 0;
-
-  if (data && data.length > 0 && data[0].route_id) {
-    const routeId = data[0].route_id;
-    const match = routeId.match(/\d+/);
-    numberAsInt = match ? parseInt(match[0], 10) : 0;
-  }
-
-  const nextNumber = numberAsInt + 1;
-
-  const newRouteId = `LTFRB_${vehiclePrefix}${nextNumber}`;
-  return newRouteId;
+  return `${routeIdPrefix}${highestRouteNumber + 1}`;
 }
 
 export async function generateTwoTripIds() {
   try {
-    const { data, error } = await _supabase
-      .from("trips")
-      .select("trip_id")
-      .order("trip_id", { ascending: false })
-      .limit(1);
-
-    if (error) throw error;
-
-    let tripIdAsNumber = 0;
-
-    if (data && data.length > 0 && data[0].trip_id) {
-      const parsedNum = parseInt(data[0].trip_id.trim(), 10);
-      if (!isNaN(parsedNum)) {
-        tripIdAsNumber = parsedNum;
-      }
-    }
-
-    const tripId1 = `${tripIdAsNumber + 1}`;
-    const tripId2 = `${tripIdAsNumber + 2}`;
-
-    return [tripId1, tripId2];
+    const firstTripId = await generateNextTripId();
+    const firstTripNumber = Number.parseInt(firstTripId, 10);
+    return [firstTripId, String(firstTripNumber + 1)];
   } catch (err) {
     console.error("Error in generateTwoTripIds:", err);
 
@@ -362,7 +436,28 @@ export async function createTripForRoute(routeId, tripId) {
   return true;
 }
 
-export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
+async function getSourceStopIds(tripId) {
+  const { data, error } = await _supabase
+    .from("stop_times")
+    .select("stop_id")
+    .eq("trip_id", tripId)
+    .order("stop_sequence", { ascending: true });
+
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error(`Source trip ${tripId} has no stop times to copy.`);
+  }
+
+  return data.map((row) => row.stop_id);
+}
+
+export async function createNewRoute(
+  routeId,
+  routeLongName,
+  tripIdsArray,
+  sourceTripIdsArray = [],
+) {
+  let routeCreated = false;
   try {
     let routeType;
 
@@ -385,6 +480,21 @@ export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
       return false;
     }
 
+    if (
+      !Array.isArray(sourceTripIdsArray) ||
+      (sourceTripIdsArray.length > 0 &&
+        sourceTripIdsArray.length !== tripIdsArray.length)
+    ) {
+      alert("Choose one source trip for each new trip, or disable copying.");
+      return false;
+    }
+
+    // Read all source data before creating anything so an invalid or empty
+    // source trip cannot leave behind a partially created route.
+    const copiedStopIds = await Promise.all(
+      sourceTripIdsArray.map((tripId) => getSourceStopIds(tripId)),
+    );
+
     const { error } = await _supabase.rpc("create_route_with_trips", {
       p_route_id: routeId,
       p_route_long_name: routeLongName,
@@ -398,12 +508,36 @@ export async function createNewRoute(routeId, routeLongName, tripIdsArray) {
       return false;
     }
 
+    routeCreated = true;
+
+    for (let index = 0; index < copiedStopIds.length; index += 1) {
+      const { error: copyError } = await _supabase.rpc(
+        "replace_trip_stop_times",
+        {
+          p_trip_id: tripIdsArray[index],
+          p_stop_ids: copiedStopIds[index],
+        },
+      );
+      if (copyError) throw copyError;
+    }
+
     return true;
   } catch (err) {
     console.error("Unexpected failure inside createNewRoute():", err);
-    alert(
-      `An unexpected error occurred while creating the route: ${err.message}`,
-    );
+    if (routeCreated) {
+      const { error: rollbackError } = await _supabase
+        .from("routes")
+        .delete()
+        .eq("route_id", routeId);
+      if (rollbackError) {
+        console.error("Failed to roll back incomplete route:", rollbackError);
+        alert(
+          `The route was created, but its stop times could not be copied (${err.message}). The incomplete route could not be removed automatically: ${rollbackError.message}`,
+        );
+        return false;
+      }
+    }
+    alert(`Unable to create the route: ${err.message}`);
     return false;
   }
 }

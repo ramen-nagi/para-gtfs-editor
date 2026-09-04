@@ -2,6 +2,8 @@ import {
   getValidStops,
   searchRoutes,
   getTripsByRoute,
+  getRepresentativeTripsForAllRoutes,
+  getStopTimesForTripsWithinBounds,
   getStopTimesForTrip,
   saveStopTimes,
   createNewStop,
@@ -36,6 +38,7 @@ const markerMapCache = mapController.markerCache;
 
 const stopsLayer = mapController.stopsLayer;
 const stopRadiusLayer = mapController.stopRadiusLayer;
+const allRoutesLayer = mapController.allRoutesLayer;
 const routeLineLayer = mapController.routeLineLayer;
 const activeTripStopsLayer = mapController.activeTripStopsLayer;
 
@@ -46,9 +49,119 @@ const DEFAULT_STOP_RADIUS_METERS = 400;
 let activePolyline = null;
 let currentSelectedRouteId = null;
 let currentRouteTrips = [];
+let allRoutesLoaded = false;
+let representativeRouteTrips = null;
+let routeOverviewRequest = 0;
+
+const loadAllRoutesButton = document.getElementById("load-all-routes-btn");
+const allRoutesStatus = document.getElementById("all-routes-status");
 
 let minLatLng = {};
 let maxLatLng = {};
+
+function visibleMapBounds() {
+  const bounds = map.getBounds();
+  return {
+    south: bounds.getSouth(),
+    north: bounds.getNorth(),
+    west: bounds.getWest(),
+    east: bounds.getEast(),
+  };
+}
+
+function routeTooltip(route) {
+  const tooltip = document.createElement("span");
+  tooltip.textContent = `${route.route_long_name || route.route_id} (${route.route_id}) · Trip ${route.trip_id}`;
+  return tooltip;
+}
+
+async function refreshAllRoutesForBounds() {
+  if (!allRoutesLoaded) return;
+
+  const requestId = ++routeOverviewRequest;
+  allRoutesStatus.hidden = false;
+  allRoutesStatus.textContent = "Loading routes in the current map view…";
+
+  try {
+    if (!representativeRouteTrips) {
+      representativeRouteTrips = await getRepresentativeTripsForAllRoutes();
+    }
+
+    const routesWithTrips = representativeRouteTrips.filter(
+      (route) => route.trip_id,
+    );
+    const stopTimes = await getStopTimesForTripsWithinBounds(
+      routesWithTrips.map((route) => route.trip_id),
+      visibleMapBounds(),
+    );
+    if (!allRoutesLoaded || requestId !== routeOverviewRequest) return;
+
+    const stopTimesByTrip = new Map();
+    stopTimes.forEach((stopTime) => {
+      if (!stopTime.stops) return;
+      if (!stopTimesByTrip.has(stopTime.trip_id)) {
+        stopTimesByTrip.set(stopTime.trip_id, []);
+      }
+      stopTimesByTrip.get(stopTime.trip_id).push(stopTime);
+    });
+
+    allRoutesLayer.clearLayers();
+    let visibleRoutes = 0;
+    routesWithTrips.forEach((route) => {
+      const points = (stopTimesByTrip.get(route.trip_id) || [])
+        .sort((a, b) => a.stop_sequence - b.stop_sequence)
+        .map((stopTime) => [
+          Number(stopTime.stops.stop_lat),
+          Number(stopTime.stops.stop_lon),
+        ])
+        .filter(([lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon));
+
+      if (points.length < 2) return;
+      visibleRoutes += 1;
+      L.polyline(points, {
+        color: "#3b82f6",
+        weight: 3,
+        opacity: 0.7,
+      })
+        .bindTooltip(routeTooltip(route))
+        .addTo(allRoutesLayer);
+    });
+
+    const routeWord = visibleRoutes === 1 ? "route" : "routes";
+    allRoutesStatus.textContent = `${visibleRoutes} ${routeWord} visible · ${stopTimes.length} stop times in view`;
+  } catch (error) {
+    if (!allRoutesLoaded || requestId !== routeOverviewRequest) return;
+    console.error("Failed to load the route overview:", error);
+    allRoutesLayer.clearLayers();
+    allRoutesStatus.textContent = `Unable to load routes: ${error.message || "database request failed"}`;
+  }
+}
+
+loadAllRoutesButton.addEventListener("click", async () => {
+  if (allRoutesLoaded) {
+    allRoutesLoaded = false;
+    representativeRouteTrips = null;
+    routeOverviewRequest += 1;
+    allRoutesLayer.clearLayers();
+    allRoutesStatus.hidden = true;
+    loadAllRoutesButton.textContent = "Load all routes";
+    return;
+  }
+
+  allRoutesLoaded = true;
+  loadAllRoutesButton.disabled = true;
+  loadAllRoutesButton.textContent = "Loading routes…";
+  await refreshAllRoutesForBounds();
+  loadAllRoutesButton.disabled = false;
+  loadAllRoutesButton.textContent = "Clear all routes";
+});
+
+let routeOverviewRefreshTimer = null;
+map.on("moveend", () => {
+  if (!allRoutesLoaded) return;
+  window.clearTimeout(routeOverviewRefreshTimer);
+  routeOverviewRefreshTimer = window.setTimeout(refreshAllRoutesForBounds, 250);
+});
 
 async function getCornerCoordinates(requestId = loadStopsRequest) {
   const bounds = map.getBounds();
@@ -78,7 +191,7 @@ async function getCornerCoordinates(requestId = loadStopsRequest) {
         Math.pow(stop.stop_lon - center.lng, 2);
       return distanceFromCenter(a) - distanceFromCenter(b);
     })
-    .slice(0, 10)
+    .slice(0, 20)
     .forEach((stop) => {
       stopCoordinatesCache[stop.stop_id] = {
         lat: stop.stop_lat,
@@ -557,6 +670,18 @@ btnCreateRoute.addEventListener("click", async () => {
   btnCreateRoute.textContent = "Cancel Create";
   btnCreateRoute.style.backgroundColor = "#6b7280";
 
+  const sourceRouteId = currentSelectedRouteId;
+  const sourceRouteName = sourceRouteId
+    ? displayRouteName.textContent.trim()
+    : "";
+  const sourceTrips = sourceRouteId
+    ? [...currentRouteTrips].sort((a, b) =>
+        String(a.trip_id).localeCompare(String(b.trip_id), undefined, {
+          numeric: true,
+        }),
+      )
+    : [];
+
   routeFormContainer = document.createElement("form");
   routeFormContainer.id = "create-route-form";
   routeFormContainer.style.marginTop = "12px";
@@ -628,6 +753,38 @@ btnCreateRoute.addEventListener("click", async () => {
   inputTripIds.style.backgroundColor = "#e5e7eb";
   inputTripIds.style.border = "1px solid #ccc";
 
+  const copyStopTimesLabel = document.createElement("label");
+  copyStopTimesLabel.className = "copy-stop-times-option";
+
+  const copyStopTimesCheckbox = document.createElement("input");
+  copyStopTimesCheckbox.type = "checkbox";
+  copyStopTimesCheckbox.id = "copy-stop-times-checkbox";
+  copyStopTimesCheckbox.disabled = sourceTrips.length === 0;
+
+  const copyStopTimesText = document.createElement("span");
+  copyStopTimesText.textContent = sourceRouteId
+    ? `Copy stop times from ${sourceRouteName} (${sourceRouteId})`
+    : "Copy stop times from another route";
+
+  copyStopTimesLabel.appendChild(copyStopTimesCheckbox);
+  copyStopTimesLabel.appendChild(copyStopTimesText);
+
+  const copyHelp = document.createElement("small");
+  copyHelp.className = "copy-stop-times-help";
+  copyHelp.textContent = sourceRouteId
+    ? "Choose which source trip supplies each new trip's ordered stop sequence."
+    : "Select the route you want to copy before opening this form.";
+
+  const sourceTripSelectors = document.createElement("div");
+  sourceTripSelectors.className = "source-trip-selectors";
+  sourceTripSelectors.hidden = true;
+
+  const sourceTripSelects = generatedSourceTripSelects(sourceTrips);
+  sourceTripSelects.forEach(({ label, select }) => {
+    sourceTripSelectors.appendChild(label);
+    sourceTripSelectors.appendChild(select);
+  });
+
   const btnSaveNewRoute = document.createElement("button");
   btnSaveNewRoute.type = "submit";
   btnSaveNewRoute.textContent = "Save New Route";
@@ -648,6 +805,9 @@ btnCreateRoute.addEventListener("click", async () => {
   routeFormContainer.appendChild(inputRouteId);
   routeFormContainer.appendChild(lblTripIds);
   routeFormContainer.appendChild(inputTripIds);
+  routeFormContainer.appendChild(copyStopTimesLabel);
+  routeFormContainer.appendChild(copyHelp);
+  routeFormContainer.appendChild(sourceTripSelectors);
   routeFormContainer.appendChild(btnSaveNewRoute);
 
   btnCreateRoute.parentNode.appendChild(routeFormContainer);
@@ -667,6 +827,9 @@ btnCreateRoute.addEventListener("click", async () => {
   await updateGeneratedIds();
 
   selectVehicle.addEventListener("change", updateGeneratedIds);
+  copyStopTimesCheckbox.addEventListener("change", () => {
+    sourceTripSelectors.hidden = !copyStopTimesCheckbox.checked;
+  });
 
   routeFormContainer.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -688,11 +851,19 @@ btnCreateRoute.addEventListener("click", async () => {
     }
 
     btnSaveNewRoute.disabled = true;
+    btnSaveNewRoute.textContent = copyStopTimesCheckbox.checked
+      ? "Creating and copying stop times..."
+      : "Creating route...";
+
+    const sourceTripIds = copyStopTimesCheckbox.checked
+      ? sourceTripSelects.map(({ select }) => select.value)
+      : [];
 
     const success = await createNewRoute(
       routeId,
       routeLongName,
       generatedTripsArray,
+      sourceTripIds,
     );
 
     if (success) {
@@ -718,6 +889,26 @@ btnCreateRoute.addEventListener("click", async () => {
     }
   });
 });
+
+function generatedSourceTripSelects(sourceTrips) {
+  return ["Outbound", "Inbound"].map((direction, index) => {
+    const label = document.createElement("label");
+    label.textContent = `${direction} source trip:`;
+    label.htmlFor = `source-trip-${direction.toLowerCase()}`;
+
+    const select = document.createElement("select");
+    select.id = label.htmlFor;
+    sourceTrips.forEach((trip) => {
+      const option = document.createElement("option");
+      option.value = trip.trip_id;
+      option.textContent = trip.trip_id;
+      select.appendChild(option);
+    });
+    if (sourceTrips[index]) select.value = sourceTrips[index].trip_id;
+
+    return { label, select };
+  });
+}
 
 const routeActionGroup = document.createElement("div");
 routeActionGroup.style.display = "none";

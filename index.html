@@ -137,6 +137,16 @@
       <div class="right-column">
         <div id="map"></div>
         <div class="map-toggles">
+          <button id="load-all-routes-btn" class="map-toggle" type="button">
+            Load all routes
+          </button>
+          <p
+            id="all-routes-status"
+            class="all-routes-status"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
           <label class="load-stops-toggle map-toggle">
             <input type="checkbox" id="load-stops-toggle" />
             <span>Show nearby stops</span>
