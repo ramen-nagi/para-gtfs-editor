@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -15,8 +15,8 @@
       crossorigin=""
     ></script>
     <title>GTFS Editor for Para</title>
-    <script type="module" crossorigin src="/assets/index-CFHFVyn1.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-B-30De9X.css">
+    <script type="module" crossorigin src="/assets/index-1PHEVuLJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-By7V-mAd.css">
   </head>
 
   <body>
@@ -138,6 +138,16 @@
       <div class="right-column">
         <div id="map"></div>
         <div class="map-toggles">
+          <button id="load-all-routes-btn" class="map-toggle" type="button">
+            Load all routes
+          </button>
+          <p
+            id="all-routes-status"
+            class="all-routes-status"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
           <label class="load-stops-toggle map-toggle">
             <input type="checkbox" id="load-stops-toggle" />
             <span>Show nearby stops</span>
@@ -162,6 +172,6 @@
         </div>
       </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   </body>
 </html>

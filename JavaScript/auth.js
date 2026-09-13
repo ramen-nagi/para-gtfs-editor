@@ -28,14 +28,14 @@ async function validateSession(session) {
   try {
     if (!(await isAdmin(session.user.id))) {
       await _supabase.auth.signOut();
-      showLogin("This account does not have administrator access.");
+      showLogin("This account does not have GTFS editor access.");
       return false;
     }
   } catch (error) {
-    console.error("Administrator verification failed:", error);
+    console.error("GTFS access verification failed:", error);
     await _supabase.auth.signOut();
     showLogin(
-      `Unable to verify administrator access: ${error.message || "database request failed."}`,
+      `Unable to verify GTFS editor access: ${error.message || "database request failed."}`,
     );
     return false;
   }

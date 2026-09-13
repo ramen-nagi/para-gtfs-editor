@@ -6,16 +6,12 @@ export const _supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export async function isAdmin(userId) {
   if (!userId) return false;
-  const { data, error } = await _supabase
-    .from("admin_users")
-    .select("user_id")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const { data, error } = await _supabase.rpc("current_staff_role");
   if (error) {
-    console.error("Failed to verify administrator access:", error);
+    console.error("Failed to verify GTFS editor access:", error);
     throw error;
   }
-  return Boolean(data);
+  return ["admin", "editor"].includes(data);
 }
 
 export async function getValidStops(minLatLng, maxLatLng) {
