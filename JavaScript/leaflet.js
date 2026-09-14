@@ -20,6 +20,7 @@ import {
   createNewRoute,
 } from "./supabaseClient.js";
 import { createMapController } from "./mapController.js";
+import { initializeLocationSearch } from "./locationSearch.js";
 import { validateTripStopIds } from "./tripEditor.js";
 import { validateNewRoute } from "./routeEditor.js";
 import { validateStop } from "./stopEditor.js";
@@ -29,6 +30,7 @@ import { showConfirm } from "./dialog.js";
 
 const mapController = createMapController("map");
 let map = mapController.map;
+initializeLocationSearch(map);
 
 window.addEventListener("gtfs-editor-visible", () => {
   window.setTimeout(() => map.invalidateSize(), 100);

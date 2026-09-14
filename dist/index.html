@@ -15,8 +15,8 @@
       crossorigin=""
     ></script>
     <title>GTFS Editor for Para</title>
-    <script type="module" crossorigin src="/assets/index-1PHEVuLJ.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-By7V-mAd.css">
+    <script type="module" crossorigin src="/assets/index-dAz7D7a3.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DchyD3FD.css">
   </head>
 
   <body>
@@ -62,6 +62,49 @@
             Sign out
           </button>
         </div>
+        <section class="map-search" aria-label="Find a location on the map">
+          <form id="map-search-form" class="map-search__form" role="search">
+            <label class="map-search__label" for="map-search-input">Map:</label>
+            <input
+              id="map-search-input"
+              type="search"
+              autocomplete="off"
+              placeholder="Find a place or coordinates"
+              aria-controls="map-search-results"
+              aria-describedby="map-search-status"
+            />
+            <button id="map-search-submit" type="submit">Search</button>
+            <button
+              id="map-search-clear"
+              class="map-search__clear"
+              type="button"
+              aria-label="Clear location search"
+              title="Clear search"
+              hidden
+            >
+              &times;
+            </button>
+          </form>
+          <p
+            id="map-search-status"
+            class="map-search__status"
+            role="status"
+            aria-live="polite"
+          ></p>
+          <div
+            id="map-search-results"
+            class="map-search__results"
+            role="listbox"
+            hidden
+          ></div>
+          <a
+            class="map-search__credit"
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Search powered by OpenStreetMap</a
+          >
+        </section>
         <section class="bundle-panel" aria-labelledby="bundle-title">
           <div>
             <h2 id="bundle-title">GTFS bundle</h2>
